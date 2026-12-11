@@ -3,10 +3,11 @@
 | | |
 | --- | --- |
 | Site | `PortalLocal` |
-| URL | http://localhost:8088 |
-| TV | http://localhost:8088/tv |
+| URL | https://localhost:8088 (também http://localhost:8090) |
+| TV | https://localhost:8088/tv · http://localhost:8090/tv |
 | Pasta | `C:\inetpub\portal-local\api` |
-| Health | http://localhost:8088/health |
+| Health | https://localhost:8088/health · http://localhost:8090/health |
+| Smoke Stock Previsto | [`LOCAL_IIS_SMOKE_STOCK_PREVISTO.md`](./LOCAL_IIS_SMOKE_STOCK_PREVISTO.md) |
 
 ## O que foi instalado / criado
 

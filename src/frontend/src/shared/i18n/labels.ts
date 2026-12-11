@@ -251,13 +251,13 @@ export const labels = {
     'Como pretende actualizar o Stock Previsto? As alterações ficam em rascunho até Guardar.',
   previsaoAtualizarModoZeros: 'Só novas e quantidades a 0',
   previsaoAtualizarModoZerosHint:
-    'Adiciona Ref+Cor novas e preenche linhas com Previsto = 0. Não altera quantidades já preenchidas.',
+    'Adiciona Ref+Cor novas e preenche linhas com Previsto = 0. Não altera quantidades já preenchidas (use «Actualizar todas» para ultrapassadas).',
   previsaoAtualizarModoTodas: 'Actualizar todas',
   previsaoAtualizarModoTodasHint:
-    'Adiciona novas e define Previsto = soma do restante das encomendas abertas em todas as linhas.',
+    'Previsto = máximo entre restante das encomendas abertas e Alocado (garante Previsto ≥ Alocado).',
   previsaoAtualizarLinhasOk:
     '{n} nova(s), {u} quantidade(s) proposta(s). Linhas assinaladas — clique Guardar alterações para gravar.',
   previsaoAtualizarLinhasNenhuma:
-    'Nada a actualizar: sem encomendas abertas com restante, ou Previsto já alinhado.',
+    'Nada a actualizar: sem restante/alocado a sincronizar, ou Previsto já ≥ Alocado e alinhado ao restante.',
   previsaoGuardadaOk: 'Alterações guardadas.',
 } as const

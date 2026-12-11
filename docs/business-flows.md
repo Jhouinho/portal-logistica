@@ -278,8 +278,9 @@ Reabrir 65 (Portal): repõe Previsto e u_prevId.
 Issue a ver: fecho/reabrir 65 só no PHC (sem SP Portal) não actualiza Stock Previsto —
 ver docs/issue-stock-previsto-fecho-65-phc.md.
 
-UI Stock Previsto — «Actualizar de encomendas» (`117`): simula propostas (zeros/novas ou todas),
+UI Stock Previsto — «Actualizar de encomendas» (`117`/`118`): simula propostas (zeros/novas ou todas),
 assinala linhas no rascunho; só grava ao «Guardar alterações».
+Proposta = **MAX(restante encomendas abertas, Alocado)** → Previsto ≥ Alocado (`118`).
 ```
 
 ```mermaid

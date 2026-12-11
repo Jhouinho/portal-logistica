@@ -450,7 +450,7 @@ Livro contínuo (`107`): uma previsão aberta editável (Ref + Cor + QuantidadeP
 | Campos linha | `Origem` (texto, só filtro UI; sem coluna na grelha) (`112`/`113`) |
 | Filtros UI | Referência, Cor, Descrição, Origem, só ultrapassadas (Disponível &lt; 0) |
 | Lote → Picking | Em Aberto: multi-select; autoriza só encomendas cobertas por completo (ordem do ecrã); `u_pickrdy=1` (`114`) |
-| Actualizar de encomendas | Diálogo zeros/novas **ou** todas; simular (`117`) → rascunho assinalado → Guardar |
+| Actualizar de encomendas | Diálogo zeros/novas **ou** todas; simular (`117`); proposta = **MAX(restante, Alocado)** (`118`) → rascunho → Guardar |
 
 **Issue a ver:** fecho do `65` feito **só no PHC** (sem SP Portal) não actualiza Stock Previsto — [`issue-stock-previsto-fecho-65-phc.md`](./issue-stock-previsto-fecho-65-phc.md).
 
@@ -464,6 +464,17 @@ Livro contínuo (`107`): uma previsão aberta editável (Ref + Cor + QuantidadeP
 | S4 | Em Aberto: multi-select N (ordem do ecrã) → autorizar lote | Só cobertas por completo → Picking; exclusões com motivo; sem 66 |
 | S5 | Circuito até Fechar expedição **no Portal** (65) | Previsto −=`u_qtdaut`; `u_prevId` limpo; reabrir repõe |
 | — | Fecho 65 **só no PHC** | **Não** testar como aceitação (issue adiada) |
+
+**Corrida local IIS (2026-12-11)** — `PortalLocal` republicado (`main` Stock Previsto + lote) → `https://localhost:8088` / `http://localhost:8090`; BD `LillianaSerodioPhc`.
+
+| Check | Resultado |
+| --- | --- |
+| Publish + `appsettings.Production.json` preservado + `/health` | **PASS** |
+| SPA login + Vista TV sem login | **PASS** |
+| SQL `106`–`117` na BD (params `@modo`/`@simular`, SP lote, coluna `Origem`; modify_date 2026-11-27) | **PASS** (já aplicados; `portal_app` sem DDL — reaplicação não necessária) |
+| `EXEC …atualizar_linhas @simular=1` (S2 SQL) | **PASS** (previsão aberta; 0 propostas zeros neste momento) |
+| Rotas API autenticadas devolvem 401 sem cookie | **PASS** |
+| S1 / S3 / S4 / S5 **UI** (login operador) | **PENDENTE** — sem credenciais neste agente; **bloqueia go-live cliente** até PASS manual |
 
 `BI2.u_previd` (varchar(50), NOT NULL):
 
