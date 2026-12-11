@@ -17,6 +17,7 @@ public sealed record PrevisaoEntradaLinhaRow(
     string Cor,
     string Design,
     string Origem,
+    string SfOrigem,
     bool Ultrapassada,
     decimal QuantidadePrevista,
     decimal QuantidadeAlocada,

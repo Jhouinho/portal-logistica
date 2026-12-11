@@ -105,19 +105,20 @@ Se já correste o pack completo e falhou: **não há problema** — volta a corr
 | 72 | `116_alter_prev_entrada_atualizar_modo.sql` | SP / alter SP |
 | 73 | `117_alter_prev_entrada_atualizar_simular.sql` | SP / alter SP |
 | 74 | `118_alter_prev_entrada_atualizar_max_alocado.sql` | SP / alter SP |
-| 75 | `030_grant_portal_app.sql` | Grant |
-| 76 | `052_grant_picking_workflow_sps.sql` | Grant |
-| 77 | `059b_grant_sp_HCA_marcar_checkin_dossier.sql` | Grant |
-| 78 | `060b_grant_sp_HCA_reverter_checkin_dossier.sql` | Grant |
-| 79 | `063b_grant_sp_HCA_previsoes_entrada.sql` | Grant |
-| 80 | `065b_grant_sp_HCA_previsoes_entrada_ciclo.sql` | Grant |
-| 81 | `076b_grant_sp_HCA_prev_entrada_ref_cor.sql` | Grant |
-| 82 | `083b_grant_sp_HCA_fecho_reabrir_expedicao.sql` | Grant |
-| 83 | `091c_grant_sp_HCA_criar_pedido_mobile.sql` | Grant |
-| 84 | `092b_grant_u_HcaClienteAuth.sql` | Grant |
-| 85 | `096c_grant_u_HcaPmPedido.sql` | Grant |
-| 86 | `097_grant_kapps_portal_app.sql` | Grant |
-| 87 | `105_grant_delete_u_HcaPmPedidoLin.sql` | Grant |
+| 75 | `119_alter_prev_entrada_obter_sf_origem.sql` | SP / alter SP |
+| 76 | `030_grant_portal_app.sql` | Grant |
+| 77 | `052_grant_picking_workflow_sps.sql` | Grant |
+| 78 | `059b_grant_sp_HCA_marcar_checkin_dossier.sql` | Grant |
+| 79 | `060b_grant_sp_HCA_reverter_checkin_dossier.sql` | Grant |
+| 80 | `063b_grant_sp_HCA_previsoes_entrada.sql` | Grant |
+| 81 | `065b_grant_sp_HCA_previsoes_entrada_ciclo.sql` | Grant |
+| 82 | `076b_grant_sp_HCA_prev_entrada_ref_cor.sql` | Grant |
+| 83 | `083b_grant_sp_HCA_fecho_reabrir_expedicao.sql` | Grant |
+| 84 | `091c_grant_sp_HCA_criar_pedido_mobile.sql` | Grant |
+| 85 | `092b_grant_u_HcaClienteAuth.sql` | Grant |
+| 86 | `096c_grant_u_HcaPmPedido.sql` | Grant |
+| 87 | `097_grant_kapps_portal_app.sql` | Grant |
+| 88 | `105_grant_delete_u_HcaPmPedidoLin.sql` | Grant |
 
 ---
 
@@ -153,7 +154,8 @@ UNION ALL SELECT N'BO3.u_chkindt',  COL_LENGTH(N'dbo.bo3', N'u_chkindt')
 UNION ALL SELECT N'BO3.u_modExp',   COL_LENGTH(N'dbo.bo3', N'u_modExp')
 UNION ALL SELECT N'BO2.u_mEntrega', COL_LENGTH(N'dbo.bo2', N'u_mEntrega')
 UNION ALL SELECT N'US.u_usaPort',   COL_LENGTH(N'dbo.us',  N'u_usaPort')
-UNION ALL SELECT N'STOBS.u_dispPort', COL_LENGTH(N'dbo.stobs', N'u_dispPort');
+UNION ALL SELECT N'STOBS.u_dispPort', COL_LENGTH(N'dbo.stobs', N'u_dispPort')
+UNION ALL SELECT N'STOBS.u_sfOrigem', COL_LENGTH(N'dbo.stobs', N'u_sfOrigem');
 GO
 
 -- Se algum bytes IS NULL → campo em falta ou na tabela errada (ex. criado em BI em vez de BI2).
@@ -17134,7 +17136,113 @@ GO
 
 ---
 
-### 75. `030_grant_portal_app.sql`
+### 75. `119_alter_prev_entrada_obter_sf_origem.sql`
+
+Ambiente: UAT primeiro 1) Campo STOBS.u_sfOrigem (preferível Framework PHC + «Atualizar a Tabela»). 2) sp_HCA_prev_entrada_obter passa a devolver SfOrigem (subfamília do artigo). Distinto de u_HcaPrevEntradaLin.Origem (texto livre da linha).
+
+```sql
+-- =============================================================================
+-- Script: 119_alter_prev_entrada_obter_sf_origem.sql
+-- Ambiente: UAT primeiro
+-- =============================================================================
+-- 1) Campo STOBS.u_sfOrigem (preferível Framework PHC + «Atualizar a Tabela»).
+-- 2) sp_HCA_prev_entrada_obter passa a devolver SfOrigem (subfamília do artigo).
+-- Distinto de u_HcaPrevEntradaLin.Origem (texto livre da linha).
+-- =============================================================================
+
+IF COL_LENGTH(N'dbo.stobs', N'u_sfOrigem') IS NULL
+BEGIN
+    ALTER TABLE dbo.stobs ADD u_sfOrigem nvarchar(100) NOT NULL
+        CONSTRAINT DF_stobs_u_sfOrigem DEFAULT (N'');
+    PRINT N'OK: STOBS.u_sfOrigem criada.';
+END
+ELSE
+    PRINT N'OK: STOBS.u_sfOrigem já existe.';
+GO
+
+CREATE OR ALTER PROCEDURE dbo.sp_HCA_prev_entrada_obter
+    @id uniqueidentifier
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    SELECT
+        p.Id,
+        p.DataInicio,
+        p.DataFim,
+        CAST(p.Fechada AS bit) AS Fechada,
+        p.FechadaEm,
+        LTRIM(RTRIM(ISNULL(p.FechadaPor, N''))) AS FechadaPor
+    FROM dbo.u_HcaPrevEntrada p WITH (NOLOCK)
+    WHERE p.Id = @id;
+
+    DECLARE @prevIdStr varchar(50) = CONVERT(varchar(50), @id);
+
+    CREATE TABLE #Alocado (
+        Ref varchar(18) COLLATE SQL_Latin1_General_CP1_CI_AI NOT NULL,
+        Cor varchar(50) COLLATE SQL_Latin1_General_CP1_CI_AI NOT NULL,
+        QuantidadeAlocada decimal(18, 3) NOT NULL
+    );
+
+    INSERT INTO #Alocado (Ref, Cor, QuantidadeAlocada)
+    SELECT
+        LTRIM(RTRIM(bi.ref)),
+        bi.u_cor,
+        SUM(ISNULL(bi2.u_qtdaut, 0))
+    FROM dbo.bi2 bi2 WITH (NOLOCK)
+    INNER JOIN dbo.bi bi WITH (NOLOCK)
+        ON bi.bistamp = bi2.bi2stamp
+    INNER JOIN dbo.bo bo WITH (NOLOCK)
+        ON bo.bostamp = bi.bostamp
+    WHERE bi2.u_previd = @prevIdStr
+      AND bo.ndos = 1
+      AND ISNULL(bo.fechada, 0) = 0
+    GROUP BY
+        LTRIM(RTRIM(bi.ref)),
+        bi.u_cor;
+
+    SELECT
+        l.Id,
+        l.PrevisaoId,
+        LTRIM(RTRIM(l.Ref)) AS Ref,
+        l.Cor AS Cor,
+        LTRIM(RTRIM(ISNULL(st.design, ''))) AS Design,
+        LTRIM(RTRIM(ISNULL(l.Origem, N''))) AS Origem,
+        LTRIM(RTRIM(ISNULL(o.u_sfOrigem, N''))) AS SfOrigem,
+        CAST(
+            CASE
+                WHEN (l.QuantidadePrevista - ISNULL(a.QuantidadeAlocada, 0)) < 0 THEN 1
+                ELSE 0
+            END AS bit
+        ) AS Ultrapassada,
+        l.QuantidadePrevista,
+        ISNULL(a.QuantidadeAlocada, 0) AS QuantidadeAlocada,
+        (l.QuantidadePrevista - ISNULL(a.QuantidadeAlocada, 0)) AS QuantidadeDisponivel
+    FROM dbo.u_HcaPrevEntradaLin l WITH (NOLOCK)
+    LEFT JOIN dbo.st st WITH (NOLOCK)
+        ON st.ref = l.Ref
+    LEFT JOIN dbo.stobs o WITH (NOLOCK)
+        ON LTRIM(RTRIM(o.ref)) = LTRIM(RTRIM(l.Ref))
+    LEFT JOIN #Alocado a
+        ON a.Ref = LTRIM(RTRIM(l.Ref))
+       AND a.Cor = l.Cor
+    WHERE l.PrevisaoId = @id
+    ORDER BY LTRIM(RTRIM(l.Ref)), l.Cor;
+
+    DROP TABLE #Alocado;
+END;
+GO
+
+GRANT EXECUTE ON dbo.sp_HCA_prev_entrada_obter TO [portal_app];
+GO
+
+PRINT N'OK: 119 — STOBS.u_sfOrigem + sp_HCA_prev_entrada_obter.SfOrigem.';
+GO
+```
+
+---
+
+### 76. `030_grant_portal_app.sql`
 
 Liliana & Seródio — Portal Logístico Ambiente: UAT primeiro; Produção só no GO formal Pré-requisito: sql/000_criar_login_portal_app.sql (login/user portal_app). No pack BI2/BO3 este script corre no FIM (depois de criar vistas/SPs).
 
@@ -17200,7 +17308,7 @@ GO
 
 ---
 
-### 76. `052_grant_picking_workflow_sps.sql`
+### 77. `052_grant_picking_workflow_sps.sql`
 
 Liliana & Seródio — Portal Logístico
 
@@ -17230,7 +17338,7 @@ GO
 
 ---
 
-### 77. `059b_grant_sp_HCA_marcar_checkin_dossier.sql`
+### 78. `059b_grant_sp_HCA_marcar_checkin_dossier.sql`
 
 Liliana & Seródio — Portal Logístico
 
@@ -17253,7 +17361,7 @@ GO
 
 ---
 
-### 78. `060b_grant_sp_HCA_reverter_checkin_dossier.sql`
+### 79. `060b_grant_sp_HCA_reverter_checkin_dossier.sql`
 
 Liliana & Seródio — Portal Logístico
 
@@ -17276,7 +17384,7 @@ GO
 
 ---
 
-### 79. `063b_grant_sp_HCA_previsoes_entrada.sql`
+### 80. `063b_grant_sp_HCA_previsoes_entrada.sql`
 
 Liliana & Seródio — Portal Logístico Substituir [portal_app] se o login da app tiver outro nome. Em UAT com sa, este script pode falhar se portal_app não existir — é opcional.
 
@@ -17304,7 +17412,7 @@ GO
 
 ---
 
-### 80. `065b_grant_sp_HCA_previsoes_entrada_ciclo.sql`
+### 81. `065b_grant_sp_HCA_previsoes_entrada_ciclo.sql`
 
 Liliana & Seródio — Portal Logístico Substituir [portal_app] se o login da app tiver outro nome. Em UAT com sa, este script pode falhar se portal_app não existir — é opcional. Pré-requisito: 064 + 065.
 
@@ -17333,7 +17441,7 @@ GO
 
 ---
 
-### 81. `076b_grant_sp_HCA_prev_entrada_ref_cor.sql`
+### 82. `076b_grant_sp_HCA_prev_entrada_ref_cor.sql`
 
 Liliana & Seródio — Portal Logístico
 
@@ -17358,7 +17466,7 @@ GO
 
 ---
 
-### 82. `083b_grant_sp_HCA_fecho_reabrir_expedicao.sql`
+### 83. `083b_grant_sp_HCA_fecho_reabrir_expedicao.sql`
 
 Liliana & Seródio — Portal Logístico
 
@@ -17388,7 +17496,7 @@ GO
 
 ---
 
-### 83. `091c_grant_sp_HCA_criar_pedido_mobile.sql`
+### 84. `091c_grant_sp_HCA_criar_pedido_mobile.sql`
 
 Liliana & Seródio — Portal Mobile INSERT nas tabelas PHC exige permissões de tabela (já tipicamente via role); a SP corre como caller — confirmar em UAT se portal_app tem INSERT em bo/bi/bo2/bo3/bi2 ou usar EXECUTE AS OWNER (não activado neste script).
 
@@ -17420,7 +17528,7 @@ GO
 
 ---
 
-### 84. `092b_grant_u_HcaClienteAuth.sql`
+### 85. `092b_grant_u_HcaClienteAuth.sql`
 
 Objecto SQL do Portal.
 
@@ -17442,7 +17550,7 @@ GO
 
 ---
 
-### 85. `096c_grant_u_HcaPmPedido.sql`
+### 86. `096c_grant_u_HcaPmPedido.sql`
 
 Liliana & Seródio — Portal Mobile Fase 1 Pré-requisito: 096 + 096b
 
@@ -17473,7 +17581,7 @@ GO
 
 ---
 
-### 86. `097_grant_kapps_portal_app.sql`
+### 87. `097_grant_kapps_portal_app.sql`
 
 Objectpcionais usados noutros fluxos Kapps (idempotente se já existirem)
 
@@ -17528,7 +17636,7 @@ SELECT
 
 ---
 
-### 87. `105_grant_delete_u_HcaPmPedidoLin.sql`
+### 88. `105_grant_delete_u_HcaPmPedidoLin.sql`
 
 Liliana & Seródio — Pedidos Mobile staff: editar linhas (qtt/add/remove) Pré-requisito: 096b + 096c (+ 099 recomendado) NÃO executar automaticamente pelo deploy — aplicar em UAT/SSMS. Motivo: PUT /api/v1/staff/pedidos-mobile/{id}/linhas substitui o conjunto de linhas com DELETE + INSERT. 096c/099 só concederam SELECT/INSERT/UPDATE.
 

@@ -10,9 +10,13 @@ import {
   DialogContent,
   DialogContentText,
   DialogTitle,
+  FormControl,
   FormControlLabel,
   IconButton,
+  InputLabel,
+  MenuItem,
   Paper,
+  Select,
   Switch,
   Table,
   TableBody,
@@ -58,6 +62,7 @@ type LinhaDraft = {
   cor: string
   design: string
   origem: string
+  sfOrigem: string
   quantidadePrevista: string
   quantidadeAlocada: number
   quantidadeDisponivel: number
@@ -72,6 +77,7 @@ function mapLinhas(d: PrevisaoEntradaDetalhe): LinhaDraft[] {
     cor: l.cor ?? '',
     design: l.design,
     origem: l.origem ?? '',
+    sfOrigem: (l.sfOrigem ?? '').trim(),
     quantidadePrevista: String(l.quantidadePrevista),
     quantidadeAlocada: l.quantidadeAlocada,
     quantidadeDisponivel: l.quantidadeDisponivel,
@@ -101,7 +107,7 @@ export function PrevisoesEntradaPanel() {
   const [filtroRef, setFiltroRef] = useState('')
   const [filtroCor, setFiltroCor] = useState('')
   const [filtroDesign, setFiltroDesign] = useState('')
-  const [filtroOrigem, setFiltroOrigem] = useState('')
+  const [filtroSfOrigem, setFiltroSfOrigem] = useState('')
   const [filtroUltrapassadas, setFiltroUltrapassadas] = useState(false)
 
   const carregarCores = useCallback(async (ref: string) => {
@@ -180,11 +186,20 @@ export function PrevisoesEntradaPanel() {
     }
   }, [artigoInput])
 
+  const opcoesSfOrigem = useMemo(() => {
+    const set = new Set<string>()
+    for (const l of linhas) {
+      const v = l.sfOrigem.trim()
+      if (v) set.add(v)
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b, 'pt'))
+  }, [linhas])
+
   const filtrosActivos =
     Boolean(filtroRef.trim()) ||
     Boolean(filtroCor.trim()) ||
     Boolean(filtroDesign.trim()) ||
-    Boolean(filtroOrigem.trim()) ||
+    Boolean(filtroSfOrigem) ||
     filtroUltrapassadas
 
   const linhasVisiveis = useMemo(
@@ -193,18 +208,18 @@ export function PrevisoesEntradaPanel() {
         if (!containsCi(l.ref, filtroRef)) return false
         if (!containsCi(l.cor, filtroCor)) return false
         if (!containsCi(l.design, filtroDesign)) return false
-        if (!containsCi(l.origem, filtroOrigem)) return false
+        if (filtroSfOrigem && l.sfOrigem.trim() !== filtroSfOrigem) return false
         if (filtroUltrapassadas && !isUltrapassada(l.quantidadeDisponivel)) return false
         return true
       }),
-    [linhas, filtroRef, filtroCor, filtroDesign, filtroOrigem, filtroUltrapassadas],
+    [linhas, filtroRef, filtroCor, filtroDesign, filtroSfOrigem, filtroUltrapassadas],
   )
 
   function limparFiltros() {
     setFiltroRef('')
     setFiltroCor('')
     setFiltroDesign('')
-    setFiltroOrigem('')
+    setFiltroSfOrigem('')
     setFiltroUltrapassadas(false)
   }
 
@@ -224,6 +239,7 @@ export function PrevisoesEntradaPanel() {
         cor: '',
         design: a.design.trim(),
         origem: '',
+        sfOrigem: '',
         quantidadePrevista: '0',
         quantidadeAlocada: 0,
         quantidadeDisponivel: 0,
@@ -352,6 +368,7 @@ export function PrevisoesEntradaPanel() {
               cor: p.cor ?? '',
               design: (p.design ?? '').trim(),
               origem: '',
+              sfOrigem: '',
               quantidadePrevista: qty,
               quantidadeAlocada: 0,
               quantidadeDisponivel: Number.isFinite(q) ? q : 0,
@@ -531,13 +548,22 @@ export function PrevisoesEntradaPanel() {
             onChange={(e) => setFiltroDesign(e.target.value)}
             sx={{ width: 180 }}
           />
-          <TextField
-            size="small"
-            label={labels.previsaoFiltroOrigem}
-            value={filtroOrigem}
-            onChange={(e) => setFiltroOrigem(e.target.value)}
-            sx={{ width: 160 }}
-          />
+          <FormControl size="small" sx={{ minWidth: 160 }}>
+            <InputLabel id="filtro-sf-origem-label">{labels.previsaoFiltroSfOrigem}</InputLabel>
+            <Select
+              labelId="filtro-sf-origem-label"
+              label={labels.previsaoFiltroSfOrigem}
+              value={filtroSfOrigem}
+              onChange={(e) => setFiltroSfOrigem(String(e.target.value))}
+            >
+              <MenuItem value="">{labels.previsaoFiltroSfOrigemTodos}</MenuItem>
+              {opcoesSfOrigem.map((v) => (
+                <MenuItem key={v} value={v}>
+                  {v}
+                </MenuItem>
+              ))}
+            </Select>
+          </FormControl>
           <Tooltip title={labels.previsaoUltrapassadaTooltip}>
             <FormControlLabel
               control={

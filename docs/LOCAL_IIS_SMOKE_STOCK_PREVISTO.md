@@ -18,6 +18,12 @@ Em `appsettings.Production.json` (inetpub):
 
 Com `false`: `/cliente` só consulta artigos; staff `/pedidos-mobile` mantém-se. Ver [`portal-mobile-estados.md`](./portal-mobile-estados.md).
 
+## Subfamília origem (Stock Previsto)
+
+- Campo PHC: `STOBS.u_sfOrigem` (script `119` / Framework). Listagem: `tools/export-listagem-artigos-sf-origem.sql`.
+- UI Admin → Stock Previsto: filtro select **Subfamília** (Todas + distinct nas linhas, ex. Holanda/Equador).
+- Smoke local: SQL `119` aplicado; amostras Holanda/Equador/vazio em refs da previsão aberta; SPA `index-DmVce-5X.js` publicada.
+
 ## Feito neste PC
 
 1. Backup + restore de `appsettings.Production.json` (não vai para o Git nem para o cliente).

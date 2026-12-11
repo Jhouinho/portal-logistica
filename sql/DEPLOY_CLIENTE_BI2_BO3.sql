@@ -36,7 +36,8 @@ UNION ALL SELECT N'BO3.u_chkindt',  COL_LENGTH(N'dbo.bo3', N'u_chkindt')
 UNION ALL SELECT N'BO3.u_modExp',   COL_LENGTH(N'dbo.bo3', N'u_modExp')
 UNION ALL SELECT N'BO2.u_mEntrega', COL_LENGTH(N'dbo.bo2', N'u_mEntrega')
 UNION ALL SELECT N'US.u_usaPort',   COL_LENGTH(N'dbo.us',  N'u_usaPort')
-UNION ALL SELECT N'STOBS.u_dispPort', COL_LENGTH(N'dbo.stobs', N'u_dispPort');
+UNION ALL SELECT N'STOBS.u_dispPort', COL_LENGTH(N'dbo.stobs', N'u_dispPort')
+UNION ALL SELECT N'STOBS.u_sfOrigem', COL_LENGTH(N'dbo.stobs', N'u_sfOrigem');
 GO
 
 -- Se algum bytes IS NULL → campo em falta ou na tabela errada (ex. criado em BI em vez de BI2).
@@ -16651,7 +16652,108 @@ GO
 GO
 
 
-/* ========== 75 / 030_grant_portal_app.sql ========== */
+/* ========== 75 / 119_alter_prev_entrada_obter_sf_origem.sql ========== */
+-- =============================================================================
+-- Script: 119_alter_prev_entrada_obter_sf_origem.sql
+-- Ambiente: UAT primeiro
+-- =============================================================================
+-- 1) Campo STOBS.u_sfOrigem (preferível Framework PHC + «Atualizar a Tabela»).
+-- 2) sp_HCA_prev_entrada_obter passa a devolver SfOrigem (subfamília do artigo).
+-- Distinto de u_HcaPrevEntradaLin.Origem (texto livre da linha).
+-- =============================================================================
+
+IF COL_LENGTH(N'dbo.stobs', N'u_sfOrigem') IS NULL
+BEGIN
+    ALTER TABLE dbo.stobs ADD u_sfOrigem nvarchar(100) NOT NULL
+        CONSTRAINT DF_stobs_u_sfOrigem DEFAULT (N'');
+    PRINT N'OK: STOBS.u_sfOrigem criada.';
+END
+ELSE
+    PRINT N'OK: STOBS.u_sfOrigem já existe.';
+GO
+
+CREATE OR ALTER PROCEDURE dbo.sp_HCA_prev_entrada_obter
+    @id uniqueidentifier
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    SELECT
+        p.Id,
+        p.DataInicio,
+        p.DataFim,
+        CAST(p.Fechada AS bit) AS Fechada,
+        p.FechadaEm,
+        LTRIM(RTRIM(ISNULL(p.FechadaPor, N''))) AS FechadaPor
+    FROM dbo.u_HcaPrevEntrada p WITH (NOLOCK)
+    WHERE p.Id = @id;
+
+    DECLARE @prevIdStr varchar(50) = CONVERT(varchar(50), @id);
+
+    CREATE TABLE #Alocado (
+        Ref varchar(18) COLLATE SQL_Latin1_General_CP1_CI_AI NOT NULL,
+        Cor varchar(50) COLLATE SQL_Latin1_General_CP1_CI_AI NOT NULL,
+        QuantidadeAlocada decimal(18, 3) NOT NULL
+    );
+
+    INSERT INTO #Alocado (Ref, Cor, QuantidadeAlocada)
+    SELECT
+        LTRIM(RTRIM(bi.ref)),
+        bi.u_cor,
+        SUM(ISNULL(bi2.u_qtdaut, 0))
+    FROM dbo.bi2 bi2 WITH (NOLOCK)
+    INNER JOIN dbo.bi bi WITH (NOLOCK)
+        ON bi.bistamp = bi2.bi2stamp
+    INNER JOIN dbo.bo bo WITH (NOLOCK)
+        ON bo.bostamp = bi.bostamp
+    WHERE bi2.u_previd = @prevIdStr
+      AND bo.ndos = 1
+      AND ISNULL(bo.fechada, 0) = 0
+    GROUP BY
+        LTRIM(RTRIM(bi.ref)),
+        bi.u_cor;
+
+    SELECT
+        l.Id,
+        l.PrevisaoId,
+        LTRIM(RTRIM(l.Ref)) AS Ref,
+        l.Cor AS Cor,
+        LTRIM(RTRIM(ISNULL(st.design, ''))) AS Design,
+        LTRIM(RTRIM(ISNULL(l.Origem, N''))) AS Origem,
+        LTRIM(RTRIM(ISNULL(o.u_sfOrigem, N''))) AS SfOrigem,
+        CAST(
+            CASE
+                WHEN (l.QuantidadePrevista - ISNULL(a.QuantidadeAlocada, 0)) < 0 THEN 1
+                ELSE 0
+            END AS bit
+        ) AS Ultrapassada,
+        l.QuantidadePrevista,
+        ISNULL(a.QuantidadeAlocada, 0) AS QuantidadeAlocada,
+        (l.QuantidadePrevista - ISNULL(a.QuantidadeAlocada, 0)) AS QuantidadeDisponivel
+    FROM dbo.u_HcaPrevEntradaLin l WITH (NOLOCK)
+    LEFT JOIN dbo.st st WITH (NOLOCK)
+        ON st.ref = l.Ref
+    LEFT JOIN dbo.stobs o WITH (NOLOCK)
+        ON LTRIM(RTRIM(o.ref)) = LTRIM(RTRIM(l.Ref))
+    LEFT JOIN #Alocado a
+        ON a.Ref = LTRIM(RTRIM(l.Ref))
+       AND a.Cor = l.Cor
+    WHERE l.PrevisaoId = @id
+    ORDER BY LTRIM(RTRIM(l.Ref)), l.Cor;
+
+    DROP TABLE #Alocado;
+END;
+GO
+
+GRANT EXECUTE ON dbo.sp_HCA_prev_entrada_obter TO [portal_app];
+GO
+
+PRINT N'OK: 119 — STOBS.u_sfOrigem + sp_HCA_prev_entrada_obter.SfOrigem.';
+GO
+GO
+
+
+/* ========== 76 / 030_grant_portal_app.sql ========== */
 -- =============================================================================
 -- Liliana & Seródio — Portal Logístico
 -- Script: 030_grant_portal_app.sql
@@ -16712,7 +16814,7 @@ GO
 GO
 
 
-/* ========== 76 / 052_grant_picking_workflow_sps.sql ========== */
+/* ========== 77 / 052_grant_picking_workflow_sps.sql ========== */
 -- =============================================================================
 -- Liliana & Seródio — Portal Logístico
 -- Script: 052_grant_picking_workflow_sps.sql
@@ -16737,7 +16839,7 @@ GO
 GO
 
 
-/* ========== 77 / 059b_grant_sp_HCA_marcar_checkin_dossier.sql ========== */
+/* ========== 78 / 059b_grant_sp_HCA_marcar_checkin_dossier.sql ========== */
 -- =============================================================================
 -- Liliana & Seródio — Portal Logístico
 -- Script: 059b_grant_sp_HCA_marcar_checkin_dossier.sql
@@ -16755,7 +16857,7 @@ GO
 GO
 
 
-/* ========== 78 / 060b_grant_sp_HCA_reverter_checkin_dossier.sql ========== */
+/* ========== 79 / 060b_grant_sp_HCA_reverter_checkin_dossier.sql ========== */
 -- =============================================================================
 -- Liliana & Seródio — Portal Logístico
 -- Script: 060b_grant_sp_HCA_reverter_checkin_dossier.sql
@@ -16773,7 +16875,7 @@ GO
 GO
 
 
-/* ========== 79 / 063b_grant_sp_HCA_previsoes_entrada.sql ========== */
+/* ========== 80 / 063b_grant_sp_HCA_previsoes_entrada.sql ========== */
 -- =============================================================================
 -- Liliana & Seródio — Portal Logístico
 -- Script: 063b_grant_sp_HCA_previsoes_entrada.sql
@@ -16796,7 +16898,7 @@ GO
 GO
 
 
-/* ========== 80 / 065b_grant_sp_HCA_previsoes_entrada_ciclo.sql ========== */
+/* ========== 81 / 065b_grant_sp_HCA_previsoes_entrada_ciclo.sql ========== */
 -- =============================================================================
 -- Liliana & Seródio — Portal Logístico
 -- Script: 065b_grant_sp_HCA_previsoes_entrada_ciclo.sql
@@ -16820,7 +16922,7 @@ GO
 GO
 
 
-/* ========== 81 / 076b_grant_sp_HCA_prev_entrada_ref_cor.sql ========== */
+/* ========== 82 / 076b_grant_sp_HCA_prev_entrada_ref_cor.sql ========== */
 -- =============================================================================
 -- Liliana & Seródio — Portal Logístico
 -- Script: 076b_grant_sp_HCA_prev_entrada_ref_cor.sql
@@ -16840,7 +16942,7 @@ GO
 GO
 
 
-/* ========== 82 / 083b_grant_sp_HCA_fecho_reabrir_expedicao.sql ========== */
+/* ========== 83 / 083b_grant_sp_HCA_fecho_reabrir_expedicao.sql ========== */
 -- =============================================================================
 -- Liliana & Seródio — Portal Logístico
 -- Script: 083b_grant_sp_HCA_fecho_reabrir_expedicao.sql
@@ -16865,7 +16967,7 @@ GO
 GO
 
 
-/* ========== 83 / 091c_grant_sp_HCA_criar_pedido_mobile.sql ========== */
+/* ========== 84 / 091c_grant_sp_HCA_criar_pedido_mobile.sql ========== */
 -- =============================================================================
 -- Liliana & Seródio — Portal Mobile
 -- Script: 091c_grant_sp_HCA_criar_pedido_mobile.sql
@@ -16892,7 +16994,7 @@ GO
 GO
 
 
-/* ========== 84 / 092b_grant_u_HcaClienteAuth.sql ========== */
+/* ========== 85 / 092b_grant_u_HcaClienteAuth.sql ========== */
 -- =============================================================================
 -- Script: 092b_grant_u_HcaClienteAuth.sql
 -- =============================================================================
@@ -16909,7 +17011,7 @@ GO
 GO
 
 
-/* ========== 85 / 096c_grant_u_HcaPmPedido.sql ========== */
+/* ========== 86 / 096c_grant_u_HcaPmPedido.sql ========== */
 -- =============================================================================
 -- Liliana & Seródio — Portal Mobile Fase 1
 -- Script: 096c_grant_u_HcaPmPedido.sql
@@ -16935,7 +17037,7 @@ GO
 GO
 
 
-/* ========== 86 / 097_grant_kapps_portal_app.sql ========== */
+/* ========== 87 / 097_grant_kapps_portal_app.sql ========== */
 /*
   Grants Kapps para o login SQL portal_app.
   Necessário para GET /api/v1/painel/tv-kapps-resumo (Centro de Operações / Vista TV).
@@ -16985,7 +17087,7 @@ SELECT
 GO
 
 
-/* ========== 87 / 105_grant_delete_u_HcaPmPedidoLin.sql ========== */
+/* ========== 88 / 105_grant_delete_u_HcaPmPedidoLin.sql ========== */
 -- =============================================================================
 -- Liliana & Seródio — Pedidos Mobile staff: editar linhas (qtt/add/remove)
 -- Script: 105_grant_delete_u_HcaPmPedidoLin.sql

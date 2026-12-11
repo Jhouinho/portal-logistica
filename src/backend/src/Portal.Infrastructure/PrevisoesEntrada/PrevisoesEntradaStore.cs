@@ -294,6 +294,7 @@ public sealed class PrevisoesEntradaStore : IPrevisoesEntradaStore
                 l.Cor ?? string.Empty,
                 (l.Design ?? string.Empty).Trim(),
                 (l.Origem ?? string.Empty).Trim(),
+                (l.SfOrigem ?? string.Empty).Trim(),
                 l.Ultrapassada,
                 l.QuantidadePrevista,
                 l.QuantidadeAlocada,
@@ -329,6 +330,7 @@ public sealed class PrevisoesEntradaStore : IPrevisoesEntradaStore
         public string? Cor { get; init; }
         public string? Design { get; init; }
         public string? Origem { get; init; }
+        public string? SfOrigem { get; init; }
         public bool Ultrapassada { get; init; }
         public decimal QuantidadePrevista { get; init; }
         public decimal QuantidadeAlocada { get; init; }

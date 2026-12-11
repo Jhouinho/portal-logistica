@@ -9,6 +9,7 @@
 ### 1. Organização dos artigos por famílias
 - Organizar os artigos de acordo com as duas famílias principais: Holanda e Equador.
 - Garantir que o portal apresenta os artigos agrupados de acordo com essa organização.
+- **Implementação (portal logística):** a família comercial `ST.familia` mantém-se; origem geográfica em `STOBS.u_sfOrigem` (Holanda / Equador / …; vazio permitido). Listagem Excel → cliente preenche → import PHC. Filtro no Stock Previsto (não no mobile).
 
 ### 2. Previsão de stock e tratamento das encomendas
 - A previsão de stock deverá funcionar como indicador visual e apoio à decisão, sem bloquear a criação ou o tratamento de encomendas.
@@ -69,6 +70,7 @@
 
 ### 18. Filtro por família no ecrã de previsões
 - Adicionar um filtro por família no ecrã de previsões, permitindo seleccionar, por exemplo, Holanda ou Equador.
+- **Implementação:** select «Subfamília» no Stock Previsto (`u_sfOrigem`), opções = Todas + distinct nas linhas; exact match.
 
 ### 19. Alteração do modelo de previsão de stock
 - Substituir a previsão baseada em intervalos de datas (data inicial e data final) por uma tabela contínua de previsão de stock.

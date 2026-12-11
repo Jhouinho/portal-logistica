@@ -126,6 +126,20 @@ A vista `view_HCA_utilizadores` / `sp_HCA_validar_login` filtram `u_usaPort = 1`
 | BO | `ccuser` | `u_ccuser` | C(80) | **Opcional** — futuro Cash & Carry |
 | BO | `ccdate` | `u_ccdate` | D | **Opcional** — futuro Cash & Carry |
 
+### Subfamília / origem do artigo (`STOBS`) — Stock Previsto
+
+A família comercial **`ST.familia` / `STFAMI`** mantém-se. A origem geográfica (Holanda, Equador, …) é um campo à parte:
+
+| Tabela | Nome interno (sem U_) | Nome físico | Tipo Framework | Tipo SQL | Descrição |
+| --- | --- | --- | --- | --- | --- |
+| **STOBS** | `sfOrigem` | `u_sfOrigem` | Carácter | `nvarchar(100) NOT NULL` default `''` | Subfamília de origem do artigo; vazio = ainda sem classificação |
+
+- Criar via **Supervisor → Framework PHC** → **Atualizar a Tabela**. Fallback SQL: [`119_alter_prev_entrada_obter_sf_origem.sql`](./119_alter_prev_entrada_obter_sf_origem.sql).
+- O portal **só lê** este campo (filtro no Stock Previsto). Não escreve.
+- Valores iniciais esperados: `Holanda`, `Equador`; outros valores futuros são preenchidos só no PHC.
+- Listagem para o cliente preencher: [`../tools/export-listagem-artigos-sf-origem.sql`](../tools/export-listagem-artigos-sf-origem.sql) → Excel → import PHC / `UPDATE` DBA.
+- Distinto de `u_HcaPrevEntradaLin.Origem` (texto livre da linha de previsão).
+
 > **CL:** nenhum campo `U_*` obrigatório no MVP. A tabela `CL` é só leitura (dados de cliente).  
 > `CL.u_portalactive` poderá ser considerado na Fase 2, caso seja necessário controlar quais clientes têm acesso ao Portal Cliente B2B. **Não faz parte do MVP** do Portal Logístico.
 

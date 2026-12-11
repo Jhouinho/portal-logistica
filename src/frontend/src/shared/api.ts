@@ -71,6 +71,8 @@ export type PrevisaoEntradaLinha = {
   cor: string
   design: string
   origem: string
+  /** Subfamília de origem do artigo (STOBS.u_sfOrigem); distinta de origem da linha. */
+  sfOrigem: string
   ultrapassada: boolean
   quantidadePrevista: number
   quantidadeAlocada: number

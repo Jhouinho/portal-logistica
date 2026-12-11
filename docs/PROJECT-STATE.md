@@ -447,8 +447,8 @@ Livro contínuo (`107`): uma previsão aberta editável (Ref + Cor + QuantidadeP
 | Disponibilidade | Previsto − Alocado (pode ser negativa); Alocado = `u_qtdaut` com `u_prevId`, `ndos=1` aberta |
 | Fecho Portal `ndos=65` | Consome Previsto + limpa `u_prevId` (`110`); reabrir repõe |
 | Cancelar encomenda | Limpa `u_prevId` sem consumir Previsto (`111`) |
-| Campos linha | `Origem` (texto, só filtro UI; sem coluna na grelha) (`112`/`113`) |
-| Filtros UI | Referência, Cor, Descrição, Origem, só ultrapassadas (Disponível &lt; 0) |
+| Campos linha | `Origem` (texto, só filtro UI; sem coluna na grelha) (`112`/`113`); `SfOrigem` ← `STOBS.u_sfOrigem` (`119`, só leitura) |
+| Filtros UI | Referência, Cor, Descrição, **Subfamília** (select Todas + distinct PHC, ex. Holanda/Equador), só ultrapassadas (Disponível &lt; 0) |
 | Lote → Picking | Em Aberto: multi-select; autoriza só encomendas cobertas por completo (ordem do ecrã); `u_pickrdy=1` (`114`) |
 | Actualizar de encomendas | Diálogo zeros/novas **ou** todas; simular (`117`); proposta = **MAX(restante, Alocado)** (`118`) → rascunho → Guardar |
 
