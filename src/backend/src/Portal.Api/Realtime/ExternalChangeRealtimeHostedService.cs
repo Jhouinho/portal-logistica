@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.Extensions.Options;
 using Portal.Api.Hubs;
+using Portal.Application.Encomendas;
 using Portal.Application.Realtime;
 
 namespace Portal.Api.Realtime;
@@ -80,6 +82,30 @@ public sealed class ExternalChangeRealtimeHostedService : BackgroundService
     {
         using var scope = _scopeFactory.CreateScope();
         var detector = scope.ServiceProvider.GetRequiredService<ExternalChangeDetector>();
+        var commands = scope.ServiceProvider.GetRequiredService<IPickingDossiersCommands>();
+        var serie = scope.ServiceProvider.GetRequiredService<IOptions<SerieEncomendasSettings>>().Value;
+
+        // Cópia PHC 65→10: fechar origens abertas com Pedido ligado → Concluídas
+        try
+        {
+            var (fechados, erros, candidatos) = await commands.ReconciliarExpedicaoAposPedidoAsync(
+                serie.SerieSeparacaoNdos,
+                serie.SeriePedidoNdos > 0 ? serie.SeriePedidoNdos : 10,
+                "portal",
+                cancellationToken);
+            if (fechados > 0 || erros > 0)
+            {
+                _logger.LogInformation(
+                    "Reconciliação expedição↔pedido: candidatos={Candidatos} fechados={Fechados} erros={Erros}",
+                    candidatos,
+                    fechados,
+                    erros);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Reconciliação expedição↔pedido falhou (ciclo continua).");
+        }
 
         var detection = await detector.DetectAsync(_watermarks, cancellationToken);
 

@@ -432,6 +432,16 @@ public sealed class ForaDePrazoListaMappingTests
             CancellationToken cancellationToken = default) =>
             throw new NotImplementedException();
 
+        public Task<CopiaExpedicaoParaPedidoDto> CriarPedidoFromExpedicaoAsync(
+            string boStamp, int serieSeparacaoNdos, int seriePedidoNdos, string? usrLogin,
+            CancellationToken cancellationToken = default) =>
+            throw new NotImplementedException();
+
+        public Task<(int DocumentosFechados, int Erros, int Candidatos)> ReconciliarExpedicaoAposPedidoAsync(
+            int serieSeparacaoNdos, int seriePedidoNdos, string? usrLogin,
+            CancellationToken cancellationToken = default) =>
+            throw new NotImplementedException();
+
         public Task<CheckInAtualizadaDto> MarcarCheckInAsync(
             string boStamp, bool checkIn, int seriePickingNdos, string usrLogin, string? usrinis,
             CancellationToken cancellationToken = default) =>

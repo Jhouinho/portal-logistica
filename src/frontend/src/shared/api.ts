@@ -549,6 +549,17 @@ export type FechoPickingAtualizada = {
   ndos: number
 }
 
+export type CopiaExpedicaoParaPedido = {
+  alreadyExists: boolean
+  boStamp: string
+  obrano: number
+  boano: number
+  ndos: number
+  nmdos: string
+  linhas: number
+  origemFechada: boolean
+}
+
 export type CheckInAtualizada = {
   boStamp: string
   checkIn: boolean
@@ -1015,6 +1026,12 @@ export const api = {
         method: 'PATCH',
         body: JSON.stringify({ fechada }),
       },
+    ),
+  /** Cópia integral Separação (65) → Pedido (10). */
+  criarPedidoFromExpedicao: (boStamp: string) =>
+    request<CopiaExpedicaoParaPedido>(
+      `/api/v1/separacao-dossiers/${encodeURIComponent(boStamp)}/criar-pedido`,
+      { method: 'POST' },
     ),
   marcarCheckIn: (boStamps: string[]) =>
     request<CheckInLoteResponse>('/api/v1/picking-dossiers/check-in', {

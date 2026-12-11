@@ -10,6 +10,16 @@ public sealed record FechoPickingAtualizadaDto(
     int NumeroEncomenda,
     int Ndos);
 
+public sealed record CopiaExpedicaoParaPedidoDto(
+    bool AlreadyExists,
+    string BoStamp,
+    int Obrano,
+    int Boano,
+    int Ndos,
+    string Nmdos,
+    int Linhas,
+    bool OrigemFechada);
+
 public sealed record MarcarCheckInRequest(IReadOnlyList<string> BoStamps);
 
 public sealed record CheckInAtualizadaDto(
@@ -66,6 +76,21 @@ public interface IPickingDossiersCommands
     Task<FechoPickingAtualizadaDto> ReabrirExpedicaoAsync(
         string boStamp,
         int serieSeparacaoNdos,
+        string? usrLogin,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Cópia integral Separação (65) → Pedido (10).</summary>
+    Task<CopiaExpedicaoParaPedidoDto> CriarPedidoFromExpedicaoAsync(
+        string boStamp,
+        int serieSeparacaoNdos,
+        int seriePedidoNdos,
+        string? usrLogin,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Fecha 65 abertos que já têm Pedido 10 ligado (cópia PHC).</summary>
+    Task<(int DocumentosFechados, int Erros, int Candidatos)> ReconciliarExpedicaoAposPedidoAsync(
+        int serieSeparacaoNdos,
+        int seriePedidoNdos,
         string? usrLogin,
         CancellationToken cancellationToken = default);
 

@@ -855,4 +855,6 @@ public sealed class SerieEncomendasSettings
     public int SeriePickingNdos { get; set; } = 66;
     /// <summary>Série de dossiers de separação após integração PHC — ndos = 65.</summary>
     public int SerieSeparacaoNdos { get; set; } = 65;
+    /// <summary>Série Pedido (Cópia a partir da Separação/expedição) — ndos = 10.</summary>
+    public int SeriePedidoNdos { get; set; } = 10;
 }

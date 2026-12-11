@@ -14,6 +14,7 @@ public sealed class SeparacaoDossiersService
     private readonly PlaneamentoSettings _planeamento;
     private readonly TimeProvider _time;
     private readonly int _serieSeparacaoNdos;
+    private readonly int _seriePedidoNdos;
 
     public SeparacaoDossiersService(
         IPickingDossiersQuery query,
@@ -27,6 +28,7 @@ public sealed class SeparacaoDossiersService
         _planeamento = planeamento.Value;
         _time = timeProvider ?? TimeProvider.System;
         _serieSeparacaoNdos = serie.Value.SerieSeparacaoNdos;
+        _seriePedidoNdos = serie.Value.SeriePedidoNdos > 0 ? serie.Value.SeriePedidoNdos : 10;
     }
 
     public async Task<EncomendaListaResponseDto> ListarAsync(
@@ -113,6 +115,22 @@ public sealed class SeparacaoDossiersService
         return _commands.ReabrirExpedicaoAsync(
             stamp,
             _serieSeparacaoNdos,
+            usrLogin,
+            cancellationToken);
+    }
+
+    public Task<CopiaExpedicaoParaPedidoDto> CriarPedidoAsync(
+        string boStamp,
+        string? usrLogin,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(boStamp))
+            throw new PortalBusinessException("bostamp obrigatório.", 400);
+
+        return _commands.CriarPedidoFromExpedicaoAsync(
+            boStamp.Trim(),
+            _serieSeparacaoNdos,
+            _seriePedidoNdos,
             usrLogin,
             cancellationToken);
     }

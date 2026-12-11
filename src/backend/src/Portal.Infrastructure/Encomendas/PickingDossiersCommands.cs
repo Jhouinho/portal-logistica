@@ -82,6 +82,88 @@ public sealed class PickingDossiersCommands : IPickingDossiersCommands
             usrLogin,
             cancellationToken);
 
+    public async Task<CopiaExpedicaoParaPedidoDto> CriarPedidoFromExpedicaoAsync(
+        string boStamp,
+        int serieSeparacaoNdos,
+        int seriePedidoNdos,
+        string? usrLogin,
+        CancellationToken cancellationToken = default)
+    {
+        await using var connection = new SqlConnection(_options.ConnectionString);
+        await connection.OpenAsync(cancellationToken);
+
+        try
+        {
+            var row = await connection.QuerySingleOrDefaultAsync<CopiaPedidoRow>(
+                new CommandDefinition(
+                    "dbo.sp_HCA_copiar_expedicao_para_pedido",
+                    new
+                    {
+                        bostamp = boStamp.Trim(),
+                        serie_separacao = serieSeparacaoNdos,
+                        serie_pedido = seriePedidoNdos,
+                        usrlogin = string.IsNullOrWhiteSpace(usrLogin) ? null : usrLogin.Trim()
+                    },
+                    commandType: CommandType.StoredProcedure,
+                    commandTimeout: 60,
+                    cancellationToken: cancellationToken));
+
+            if (row is null)
+                throw new PortalBusinessException("Não foi possível criar o Pedido.", 500);
+
+            return new CopiaExpedicaoParaPedidoDto(
+                row.alreadyExists,
+                (row.bostamp ?? string.Empty).Trim(),
+                row.obrano,
+                row.boano,
+                row.ndos,
+                (row.nmdos ?? string.Empty).Trim(),
+                row.linhas,
+                row.origemFechada);
+        }
+        catch (SqlException ex)
+        {
+            SqlBusinessErrorMapper.ThrowMappedOrRethrow(ex);
+            throw;
+        }
+    }
+
+    public async Task<(int DocumentosFechados, int Erros, int Candidatos)> ReconciliarExpedicaoAposPedidoAsync(
+        int serieSeparacaoNdos,
+        int seriePedidoNdos,
+        string? usrLogin,
+        CancellationToken cancellationToken = default)
+    {
+        await using var connection = new SqlConnection(_options.ConnectionString);
+        await connection.OpenAsync(cancellationToken);
+
+        try
+        {
+            var row = await connection.QuerySingleOrDefaultAsync<ReconciliarRow>(
+                new CommandDefinition(
+                    "dbo.sp_HCA_reconciliar_expedicao_apos_pedido",
+                    new
+                    {
+                        serie_separacao = serieSeparacaoNdos,
+                        serie_pedido = seriePedidoNdos,
+                        usrlogin = string.IsNullOrWhiteSpace(usrLogin) ? "portal" : usrLogin.Trim()
+                    },
+                    commandType: CommandType.StoredProcedure,
+                    commandTimeout: 60,
+                    cancellationToken: cancellationToken));
+
+            return (
+                row?.documentosFechados ?? 0,
+                row?.erros ?? 0,
+                row?.candidatos ?? 0);
+        }
+        catch (SqlException ex)
+        {
+            SqlBusinessErrorMapper.ThrowMappedOrRethrow(ex);
+            throw;
+        }
+    }
+
     private async Task<FechoPickingAtualizadaDto> ExecutarFechoExpedicaoSpAsync(
         string procedureName,
         string boStamp,
@@ -226,5 +308,24 @@ public sealed class PickingDossiersCommands : IPickingDossiersCommands
         public DateTime? check_in_em { get; init; }
         public int obrano { get; init; }
         public int ndos { get; init; }
+    }
+
+    private sealed class CopiaPedidoRow
+    {
+        public bool alreadyExists { get; init; }
+        public string? bostamp { get; init; }
+        public int obrano { get; init; }
+        public int boano { get; init; }
+        public int ndos { get; init; }
+        public string? nmdos { get; init; }
+        public int linhas { get; init; }
+        public bool origemFechada { get; init; }
+    }
+
+    private sealed class ReconciliarRow
+    {
+        public int documentosFechados { get; init; }
+        public int erros { get; init; }
+        public int candidatos { get; init; }
     }
 }

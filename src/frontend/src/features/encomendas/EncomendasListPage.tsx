@@ -395,6 +395,8 @@ export function EncomendasListPage({
     item: EncomendaListaItem
     fechar: boolean
   } | null>(null)
+  const [confirmarCriarPedido, setConfirmarCriarPedido] =
+    useState<EncomendaListaItem | null>(null)
   const [confirmarReverterCheckIn, setConfirmarReverterCheckIn] =
     useState<EncomendaListaItem | null>(null)
   const [confirmarCancelarEncomenda, setConfirmarCancelarEncomenda] =
@@ -1331,6 +1333,49 @@ export function EncomendasListPage({
     await executarMarcarFecho(ctx.item, ctx.fechar)
   }
 
+  async function executarCriarPedidoFromExpedicao(e: EncomendaListaItem) {
+    setSavingPicking((prev) => ({ ...prev, [e.boStamp]: true }))
+    try {
+      const res = await api.criarPedidoFromExpedicao(e.boStamp)
+      const tpl = res.alreadyExists
+        ? labels.criarPedidoFromExpedicaoJaExiste
+        : labels.criarPedidoFromExpedicaoOk
+      if (res.origemFechada) {
+        setItems((prev) => prev.filter((x) => x.boStamp !== e.boStamp))
+        setTotal((t) => Math.max(0, t - 1))
+        setExpandedStamps((prev) => {
+          const next = new Set(prev)
+          next.delete(e.boStamp)
+          return next
+        })
+      }
+      setErroGravacao({
+        message: tpl
+          .replace('{obrano}', String(res.obrano))
+          .replace('{boano}', String(res.boano)),
+        severity: 'success',
+      })
+    } catch (err) {
+      setErroGravacao({
+        message: err instanceof Error ? err.message : labels.erroGenerico,
+        severity: 'error',
+      })
+    } finally {
+      setSavingPicking((prev) => {
+        const next = { ...prev }
+        delete next[e.boStamp]
+        return next
+      })
+    }
+  }
+
+  async function confirmarAccaoCriarPedido() {
+    const e = confirmarCriarPedido
+    if (!e) return
+    setConfirmarCriarPedido(null)
+    await executarCriarPedidoFromExpedicao(e)
+  }
+
   async function executarReverterCheckIn(e: EncomendaListaItem) {
     setSavingPicking((prev) => ({ ...prev, [e.boStamp]: true }))
     try {
@@ -1510,6 +1555,30 @@ export function EncomendasListPage({
             variant="contained"
             color={confirmarFecho?.fechar ? 'success' : 'error'}
             onClick={() => void confirmarAccaoFecho()}
+            autoFocus
+          >
+            {labels.confirmar}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog
+        open={!!confirmarCriarPedido}
+        onClose={() => setConfirmarCriarPedido(null)}
+        aria-labelledby="confirma-criar-pedido-titulo"
+      >
+        <DialogTitle id="confirma-criar-pedido-titulo">
+          {labels.criarPedidoFromExpedicaoTitulo}
+        </DialogTitle>
+        <DialogContent>
+          <DialogContentText>{labels.criarPedidoFromExpedicaoMsg}</DialogContentText>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setConfirmarCriarPedido(null)}>{labels.cancelar}</Button>
+          <Button
+            variant="contained"
+            color="primary"
+            onClick={() => void confirmarAccaoCriarPedido()}
             autoFocus
           >
             {labels.confirmar}
@@ -2419,22 +2488,39 @@ export function EncomendasListPage({
                               </span>
                             </Tooltip>
                           ) : modoDossier === 'separacao' ? (
-                            <Tooltip title={labels.fecharDossierHint} arrow>
-                              <span>
-                                <Button
-                                  size="small"
-                                  variant="contained"
-                                  color="success"
-                                  aria-label={labels.fecharDossier}
-                                  disabled={!!savingPicking[e.boStamp]}
-                                  onClick={() => setConfirmarFecho({ item: e, fechar: true })}
-                                  startIcon={<CheckIcon fontSize="small" />}
-                                  sx={portalActionBtnSx}
-                                >
-                                  {labels.fecharDossier}
-                                </Button>
-                              </span>
-                            </Tooltip>
+                            <Box display="flex" gap={0.5} alignItems="center" flexWrap="nowrap">
+                              <Tooltip title={labels.criarPedidoFromExpedicaoHint} arrow>
+                                <span>
+                                  <Button
+                                    size="small"
+                                    variant="outlined"
+                                    color="primary"
+                                    aria-label={labels.criarPedidoFromExpedicao}
+                                    disabled={!!savingPicking[e.boStamp]}
+                                    onClick={() => setConfirmarCriarPedido(e)}
+                                    sx={portalActionBtnSx}
+                                  >
+                                    {labels.criarPedidoFromExpedicao}
+                                  </Button>
+                                </span>
+                              </Tooltip>
+                              <Tooltip title={labels.fecharDossierHint} arrow>
+                                <span>
+                                  <Button
+                                    size="small"
+                                    variant="contained"
+                                    color="success"
+                                    aria-label={labels.fecharDossier}
+                                    disabled={!!savingPicking[e.boStamp]}
+                                    onClick={() => setConfirmarFecho({ item: e, fechar: true })}
+                                    startIcon={<CheckIcon fontSize="small" />}
+                                    sx={portalActionBtnSx}
+                                  >
+                                    {labels.fecharDossier}
+                                  </Button>
+                                </span>
+                              </Tooltip>
+                            </Box>
                           ) : modoDossier === 'concluidas' ? (
                             <Tooltip title={labels.reabrirDossierHint} arrow>
                               <span>

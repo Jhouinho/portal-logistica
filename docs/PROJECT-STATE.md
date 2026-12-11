@@ -119,7 +119,7 @@ Rotas e labels (**IMPLEMENTADO** em `App.tsx` / `labels.ts`):
 | Em Picking | `/picking` | ndos = 1 | `pronta_picking=1` **e** existe linha com `BI.qtt > SUM(66.BI.qtt)` por `obistamp` (todos os 66 ligados; sem filtrar `fechada`/`u_chkin`); Kapps na UI |
 | Separado | `/expedicao` | ndos = 66 | `fechada = 0`, `u_chkin = 0`; badge **Entrega parcial** se `SUM(qtt2)>0` ∧ `SUM(qtt−qtt2)>0` |
 | Check-in / A Preparar Entrega | `/check-in`, `/em-entrega` | ndos = 66 | `u_chkin = 1`, `fechada = 0`; acção UI **Voltar ao Separado** = `POST …/reverter-check-in` |
-| Em Expedição | `/expedido` | ndos = 65 | `fechada = 0`; acção UI **Fechar expedição** = fecho operacional sem faturação → Concluídas |
+| Em Expedição | `/expedido` | ndos = 65 | `fechada = 0`; **Criar pedido** = Pedido `ndos=10` + **fecho origem → Concluídas** (`120`/`121`); **Fechar expedição** = fecho operacional sem faturação → Concluídas |
 | Concluídas | `/concluidas` | **ndos = 65** `fechada = 1`; acção **Reabrir** (BO+BI) |
 | Quantidades não entregues | `/nao-entregues` | ndos = **66** `fechada = 1` + `SUM(qtt−qtt2)>0` (**IMPLEMENTADO**) | |
 | Pendentes de Picagem | `/pendentes-picagem` | ndos = **1** | Aberta + `u_pickrdy=1` + **Picking iniciado** (encomenda) + linhas com `Pending>0` — **≠** Em Picking |

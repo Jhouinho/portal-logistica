@@ -36,6 +36,7 @@
 
 ### 9. Ajuste do processo documental de separação e facturação
 - Transformar o actual dossiê de separação num dossiê de pedidos, onde se define o que será facturado ao cliente e o que ficará em aberto.
+- **Implementação:** Em Expedição (`ndos=65`) → «Criar pedido» ou Cópia PHC 65→10: cria Pedido `ndos=10`, **fecha a origem** e o ciclo passa a Concluídas. Facturar vs em aberto no PHC sobre o Pedido. Ver [`copia-expedicao-65-para-pedido-10.md`](../copia-expedicao-65-para-pedido-10.md).
 
 ### 10. Tipo de transporte associado à encomenda
 - Criar no PHC um campo para identificar o tipo de transporte: envio por transportadora, levantamento no armazém ou entrega pela empresa.

@@ -175,6 +175,15 @@ export const labels = {
   concluidasHint: 'Expedições fechadas (ndos=65) — saíram de Em Expedição.',
   fecharDossier: 'Fechar',
   fecharDossierHint: 'Fechar expedição e enviar para Concluídas',
+  criarPedidoFromExpedicao: 'Criar pedido',
+  criarPedidoFromExpedicaoHint:
+    'Cria Pedido (ndos=10) e conclui esta expedição no portal (origem fechada)',
+  criarPedidoFromExpedicaoTitulo: 'Criar Pedido e concluir?',
+  criarPedidoFromExpedicaoMsg:
+    'Será criado um Pedido (ndos=10) com as linhas desta Separação. A origem passa a Concluídas. Facturar vs em aberto continua no PHC.',
+  criarPedidoFromExpedicaoOk: 'Pedido {obrano}/{boano} criado. Expedição concluída.',
+  criarPedidoFromExpedicaoJaExiste:
+    'Pedido {obrano}/{boano} já existia. Expedição marcada como concluída.',
   fecharExpedicaoSemFaturacaoTitulo: 'Fechar expedição?',
   fecharExpedicaoSemFaturacaoMsg:
     'O dossiê será fechado sem faturação. Depois de fechado, ficará disponível em Concluídas.',

@@ -96,4 +96,35 @@ public sealed class SeparacaoDossiersController : ControllerBase
             });
         }
     }
+
+    /// <summary>Cópia integral Separação (65) → Pedido (10). Idempotente.</summary>
+    [HttpPost("{boStamp}/criar-pedido")]
+    public async Task<ActionResult<CopiaExpedicaoParaPedidoDto>> CriarPedido(
+        string boStamp,
+        CancellationToken cancellationToken = default)
+    {
+        var login = User.Identity?.Name;
+        if (string.IsNullOrWhiteSpace(login))
+            return Unauthorized();
+
+        try
+        {
+            var result = await _service.CriarPedidoAsync(boStamp, login, cancellationToken);
+            return Ok(result);
+        }
+        catch (PortalBusinessException ex)
+        {
+            return StatusCode(ex.StatusCode, new ProblemDetails
+            {
+                Title = ex.StatusCode switch
+                {
+                    404 => "Não encontrado",
+                    409 => "Conflito",
+                    _ => "Pedido inválido"
+                },
+                Detail = ex.Message,
+                Status = ex.StatusCode
+            });
+        }
+    }
 }
