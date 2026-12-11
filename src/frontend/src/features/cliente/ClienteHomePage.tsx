@@ -17,29 +17,61 @@ import {
 } from './clienteUi'
 
 export function ClienteHomePage() {
-  const { cliente } = useClienteAuth()
+  const { cliente, criacaoPedidosEnabled } = useClienteAuth()
   const location = useLocation()
   const [pedidos, setPedidos] = useState<ClientePedidoLista[]>([])
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(criacaoPedidosEnabled)
   const [erro, setErro] = useState<string | null>(null)
 
   useEffect(() => {
+    if (!criacaoPedidosEnabled) {
+      setPedidos([])
+      setLoading(false)
+      return
+    }
+    setLoading(true)
     clienteApi
       .pedidos(10)
       .then(setPedidos)
       .catch((e) => setErro(e instanceof Error ? e.message : 'Erro'))
       .finally(() => setLoading(false))
-  }, [])
+  }, [criacaoPedidosEnabled])
 
   useEffect(() => {
+    if (!criacaoPedidosEnabled) return
     if (location.hash !== '#pedidos') return
     const id = window.setTimeout(() => {
       document.getElementById('pedidos')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
     }, 80)
     return () => window.clearTimeout(id)
-  }, [location.hash, loading, pedidos.length])
+  }, [location.hash, loading, pedidos.length, criacaoPedidosEnabled])
 
   const primeiroNome = (cliente?.nome ?? '').split(/\s+/)[0] || 'Cliente'
+
+  if (!criacaoPedidosEnabled) {
+    return (
+      <Stack spacing={2.5}>
+        <Box>
+          <Typography
+            variant="subtitle1"
+            fontWeight={700}
+            color="text.primary"
+            sx={{ fontSize: 16, lineHeight: 1.35 }}
+          >
+            Olá, {primeiroNome}
+          </Typography>
+          <Typography variant="body2" color="text.secondary" mt={0.5} sx={{ fontSize: 13 }}>
+            Consulte artigos por referência ou QR Code (preço e imagem). A criação de pedidos
+            estará disponível em breve.
+          </Typography>
+        </Box>
+
+        <ClientePrimaryButton component={RouterLink} to="/cliente/consultar">
+          Consultar artigo
+        </ClientePrimaryButton>
+      </Stack>
+    )
+  }
 
   return (
     <Stack spacing={2.5}>

@@ -44,6 +44,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 export type ClienteMe = { no: number; estab: number; nome: string; ncont: string }
 
+export type ClienteConfig = { criacaoPedidosEnabled: boolean }
+
 export type ClienteArtigo = {
   ref: string
   design: string
@@ -129,6 +131,7 @@ export function clientePedidoNumeroLabel(p: {
 
 export const clienteApi = {
   me: () => request<ClienteMe>('/api/v1/cliente/auth/me'),
+  config: () => request<ClienteConfig>('/api/v1/cliente/config'),
   login: (nif: string, password: string) =>
     request<{ utilizador: ClienteMe }>('/api/v1/cliente/auth/login', {
       method: 'POST',

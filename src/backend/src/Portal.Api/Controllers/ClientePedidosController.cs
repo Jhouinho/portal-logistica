@@ -1,8 +1,10 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
 using Portal.Api.Cliente;
 using Portal.Application.Cliente;
 using Portal.Application.Encomendas;
+using Portal.Infrastructure.Options;
 
 namespace Portal.Api.Controllers;
 
@@ -12,8 +14,28 @@ namespace Portal.Api.Controllers;
 public sealed class ClientePedidosController : ControllerBase
 {
     private readonly IClientePedidosService _pedidos;
+    private readonly PortalClienteOptions _clienteOptions;
 
-    public ClientePedidosController(IClientePedidosService pedidos) => _pedidos = pedidos;
+    public ClientePedidosController(
+        IClientePedidosService pedidos,
+        IOptions<PortalClienteOptions> clienteOptions)
+    {
+        _pedidos = pedidos;
+        _clienteOptions = clienteOptions.Value;
+    }
+
+    private IActionResult? CriacaoStandbyOrNull()
+    {
+        if (_clienteOptions.CriacaoPedidosEnabled)
+            return null;
+
+        return StatusCode(StatusCodes.Status403Forbidden, new ProblemDetails
+        {
+            Title = "Indisponível",
+            Detail = "Criação de pedidos temporariamente indisponível. Nesta fase só é possível consultar artigos.",
+            Status = StatusCodes.Status403Forbidden
+        });
+    }
 
     public sealed record LinhaDto(int LinhaOrd, string Ref, decimal Qtt, string? Cor);
     public sealed record CriarPedidoDto(IReadOnlyList<LinhaDto> Linhas);
@@ -48,6 +70,9 @@ public sealed class ClientePedidosController : ControllerBase
     {
         if (!ClienteSession.TryGetCliente(User, out var no, out var estab))
             return Unauthorized();
+
+        if (CriacaoStandbyOrNull() is { } standby)
+            return standby;
 
         var key = Request.Headers["Idempotency-Key"].FirstOrDefault()
                   ?? Request.Headers["IdempotencyKey"].FirstOrDefault();
@@ -132,6 +157,9 @@ public sealed class ClientePedidosController : ControllerBase
     {
         if (!ClienteSession.TryGetCliente(User, out var no, out var estab))
             return Unauthorized();
+
+        if (CriacaoStandbyOrNull() is { } standby)
+            return standby;
 
         var (ok, error) = await _pedidos.CancelarAsync(no, estab, id, ct);
         if (!ok)

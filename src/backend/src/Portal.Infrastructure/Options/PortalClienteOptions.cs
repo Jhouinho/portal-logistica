@@ -16,6 +16,12 @@ public sealed class PortalClienteOptions
     public bool PedidosInternosEnabled { get; set; }
 
     /// <summary>
+    /// Quando false (fase actual), o app cliente só consulta artigos —
+    /// criação/cancelamento de pedidos fica em standby. Staff PM não é afectado.
+    /// </summary>
+    public bool CriacaoPedidosEnabled { get; set; }
+
+    /// <summary>
     /// Pastas-raiz permitidas para ler ficheiros de <c>ST.imagem</c> (UNC ou locais).
     /// Vazio = recusar caminhos em disco (só IFL).
     /// </summary>

@@ -11,6 +11,7 @@ import {
   Typography,
 } from '@mui/material'
 import HomeOutlinedIcon from '@mui/icons-material/HomeOutlined'
+import QrCodeScannerIcon from '@mui/icons-material/QrCodeScanner'
 import ReceiptLongOutlinedIcon from '@mui/icons-material/ReceiptLongOutlined'
 import ShoppingCartOutlinedIcon from '@mui/icons-material/ShoppingCartOutlined'
 import { useEffect, useState } from 'react'
@@ -20,10 +21,11 @@ import { useClienteAuth } from './ClienteAuthContext'
 import { CARRINHO_CHANGED_EVENT, loadCarrinho } from './carrinhoStorage'
 
 export function ClienteShell() {
-  const { cliente, logout } = useClienteAuth()
+  const { cliente, logout, criacaoPedidosEnabled } = useClienteAuth()
   const navigate = useNavigate()
   const location = useLocation()
   const [cartTick, setCartTick] = useState(0)
+  const soConsulta = !criacaoPedidosEnabled
 
   useEffect(() => {
     const bump = () => setCartTick((n) => n + 1)
@@ -43,13 +45,20 @@ export function ClienteShell() {
       })()
     : 0
 
-  const navValue = location.pathname.startsWith('/cliente/carrinho')
-    ? 'carrinho'
-    : location.pathname.startsWith('/cliente/pedidos') || location.hash === '#pedidos'
-      ? 'pedidos'
-      : location.pathname === '/cliente' || location.pathname === '/cliente/'
-        ? 'home'
+  const navValue = soConsulta
+    ? location.pathname === '/cliente' || location.pathname === '/cliente/'
+      ? 'home'
+      : location.pathname.startsWith('/cliente/consultar') ||
+          location.pathname.startsWith('/cliente/novo')
+        ? 'consultar'
         : 'other'
+    : location.pathname.startsWith('/cliente/carrinho')
+      ? 'carrinho'
+      : location.pathname.startsWith('/cliente/pedidos') || location.hash === '#pedidos'
+        ? 'pedidos'
+        : location.pathname === '/cliente' || location.pathname === '/cliente/'
+          ? 'home'
+          : 'other'
 
   return (
     <Box
@@ -152,6 +161,7 @@ export function ClienteShell() {
           value={navValue === 'other' ? false : navValue}
           onChange={(_, v) => {
             if (v === 'home') navigate('/cliente')
+            else if (v === 'consultar') navigate('/cliente/consultar')
             else if (v === 'pedidos') navigate('/cliente#pedidos')
             else if (v === 'carrinho') navigate('/cliente/carrinho')
           }}
@@ -172,25 +182,35 @@ export function ClienteShell() {
           }}
         >
           <BottomNavigationAction value="home" label="Home" icon={<HomeOutlinedIcon />} />
-          <BottomNavigationAction
-            value="pedidos"
-            label="Pedidos"
-            icon={<ReceiptLongOutlinedIcon />}
-          />
-          <BottomNavigationAction
-            value="carrinho"
-            label="Carrinho"
-            icon={
-              <Badge
-                badgeContent={cartCount > 0 ? cartCount : 0}
-                color="primary"
-                max={99}
-                invisible={cartCount <= 0}
-              >
-                <ShoppingCartOutlinedIcon />
-              </Badge>
-            }
-          />
+          {soConsulta ? (
+            <BottomNavigationAction
+              value="consultar"
+              label="Artigos"
+              icon={<QrCodeScannerIcon />}
+            />
+          ) : (
+            <>
+              <BottomNavigationAction
+                value="pedidos"
+                label="Pedidos"
+                icon={<ReceiptLongOutlinedIcon />}
+              />
+              <BottomNavigationAction
+                value="carrinho"
+                label="Carrinho"
+                icon={
+                  <Badge
+                    badgeContent={cartCount > 0 ? cartCount : 0}
+                    color="primary"
+                    max={99}
+                    invisible={cartCount <= 0}
+                  >
+                    <ShoppingCartOutlinedIcon />
+                  </Badge>
+                }
+              />
+            </>
+          )}
         </BottomNavigation>
       </Paper>
     </Box>

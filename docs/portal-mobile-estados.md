@@ -28,3 +28,5 @@
 ## Flag
 
 `Portal:Cliente:PedidosInternosEnabled` — `true` = fila interna; `false` = criação legado via SP.
+
+`Portal:Cliente:CriacaoPedidosEnabled` — **fase actual: `false`**. O app `/cliente` fica só com autenticação + consulta de artigos (referência, designação, imagem, preço). Carrinho / submeter / cancelar cliente em standby (API `POST` devolve 403). Staff «Pedidos Mobile» **não** é afectado. Para reactivar pedidos no cliente: `true` + recycle IIS.

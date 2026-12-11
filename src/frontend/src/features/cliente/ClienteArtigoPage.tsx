@@ -19,7 +19,7 @@ import {
 const COR_MAX_LENGTH = 100
 
 export function ClienteArtigoPage() {
-  const { cliente } = useClienteAuth()
+  const { cliente, criacaoPedidosEnabled } = useClienteAuth()
   const navigate = useNavigate()
   const refInput = useRef<HTMLInputElement>(null)
   const [modo, setModo] = useState<'escolha' | 'manual' | 'resultado'>('escolha')
@@ -31,6 +31,7 @@ export function ClienteArtigoPage() {
   const [erro, setErro] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [imgFalhou, setImgFalhou] = useState(false)
+  const soConsulta = !criacaoPedidosEnabled
 
   const procurarRef = useCallback(async (referencia: string) => {
     setErro(null)
@@ -80,8 +81,12 @@ export function ClienteArtigoPage() {
   return (
     <Stack spacing={2.5}>
       <ClientePageTitle
-        title="Novo pedido"
-        subtitle="Identifique o artigo pela referência ou pelo QR Code."
+        title={soConsulta ? 'Consultar artigo' : 'Novo pedido'}
+        subtitle={
+          soConsulta
+            ? 'Identifique o artigo pela referência ou pelo QR Code para ver preço e imagem.'
+            : 'Identifique o artigo pela referência ou pelo QR Code.'
+        }
       />
 
       {erro && <ClienteAlert severity="error">{erro}</ClienteAlert>}
@@ -224,28 +229,32 @@ export function ClienteArtigoPage() {
               </Typography>
             </Box>
 
-            {artigo.avisoStockBaixo && (
+            {artigo.avisoStockBaixo && !soConsulta && (
               <ClienteAlert severity="warning">
                 Disponibilidade limitada (a quantidade exacta não é mostrada).
               </ClienteAlert>
             )}
 
-            <ClienteTextField
-              label="Cor (opcional)"
-              value={cor}
-              onChange={(e) => setCor(e.target.value.slice(0, COR_MAX_LENGTH))}
-              inputProps={{ maxLength: COR_MAX_LENGTH }}
-              helperText={`Texto livre, até ${COR_MAX_LENGTH} caracteres.`}
-            />
+            {!soConsulta && (
+              <>
+                <ClienteTextField
+                  label="Cor (opcional)"
+                  value={cor}
+                  onChange={(e) => setCor(e.target.value.slice(0, COR_MAX_LENGTH))}
+                  inputProps={{ maxLength: COR_MAX_LENGTH }}
+                  helperText={`Texto livre, até ${COR_MAX_LENGTH} caracteres.`}
+                />
 
-            <Box>
-              <Typography variant="body2" color="text.secondary" mb={1}>
-                Quantidade
-              </Typography>
-              <ClienteQtyStepper value={qtt} onChange={setQtt} />
-            </Box>
+                <Box>
+                  <Typography variant="body2" color="text.secondary" mb={1}>
+                    Quantidade
+                  </Typography>
+                  <ClienteQtyStepper value={qtt} onChange={setQtt} />
+                </Box>
 
-            <ClientePrimaryButton onClick={adicionar}>Adicionar ao carrinho</ClientePrimaryButton>
+                <ClientePrimaryButton onClick={adicionar}>Adicionar ao carrinho</ClientePrimaryButton>
+              </>
+            )}
             <ClienteSecondaryButton
               onClick={() => {
                 setArtigo(null)

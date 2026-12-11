@@ -8,6 +8,16 @@
 | URLs | `https://localhost:8088` · `http://localhost:8090` · TV `/tv` |
 | BD | `LillianaSerodioPhc` (`HCA-SQL` / `192.168.0.3`) |
 
+## Portal Mobile cliente (fase consulta)
+
+Em `appsettings.Production.json` (inetpub):
+
+```json
+"Portal": { "Cliente": { "CriacaoPedidosEnabled": false } }
+```
+
+Com `false`: `/cliente` só consulta artigos; staff `/pedidos-mobile` mantém-se. Ver [`portal-mobile-estados.md`](./portal-mobile-estados.md).
+
 ## Feito neste PC
 
 1. Backup + restore de `appsettings.Production.json` (não vai para o Git nem para o cliente).

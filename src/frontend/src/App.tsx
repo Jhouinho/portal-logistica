@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useLocation, createSearchParams } from 'react-router-dom'
 import { stashOperadorReturnUrl } from './features/autenticacao/safeReturnUrl'
 import { CssBaseline, GlobalStyles, ThemeProvider } from '@mui/material'
@@ -13,7 +14,7 @@ import { RequireAuth } from './app/RequireAuth'
 import { RequireAdmin } from './app/RequireAdmin'
 import { OperacoesHubLayout } from './app/OperacoesHubLayout'
 import { AppShell } from './app/AppShell'
-import { ClienteAuthProvider } from './features/cliente/ClienteAuthContext'
+import { ClienteAuthProvider, useClienteAuth } from './features/cliente/ClienteAuthContext'
 import { RequireClienteAuth } from './features/cliente/RequireClienteAuth'
 import { ClienteShell } from './features/cliente/ClienteShell'
 import { ClienteLoginPage } from './features/cliente/ClienteLoginPage'
@@ -168,6 +169,12 @@ function RouteOverflowStyles() {
 
 const clienteDarkTheme = createAppTheme('dark')
 
+function ClientePedidoFlowOrConsulta({ children }: { children: ReactNode }) {
+  const { criacaoPedidosEnabled } = useClienteAuth()
+  if (!criacaoPedidosEnabled) return <Navigate to="/cliente/consultar" replace />
+  return <>{children}</>
+}
+
 function ClienteRoutes() {
   return (
     <ThemeProvider theme={clienteDarkTheme}>
@@ -179,9 +186,24 @@ function ClienteRoutes() {
           <Route element={<RequireClienteAuth />}>
             <Route element={<ClienteShell />}>
               <Route index element={<ClienteHomePage />} />
+              <Route path="consultar" element={<ClienteArtigoPage />} />
               <Route path="novo" element={<ClienteArtigoPage />} />
-              <Route path="carrinho" element={<ClienteCarrinhoPage />} />
-              <Route path="pedidos/:bostamp" element={<ClientePedidoPage />} />
+              <Route
+                path="carrinho"
+                element={
+                  <ClientePedidoFlowOrConsulta>
+                    <ClienteCarrinhoPage />
+                  </ClientePedidoFlowOrConsulta>
+                }
+              />
+              <Route
+                path="pedidos/:bostamp"
+                element={
+                  <ClientePedidoFlowOrConsulta>
+                    <ClientePedidoPage />
+                  </ClientePedidoFlowOrConsulta>
+                }
+              />
             </Route>
           </Route>
           <Route path="*" element={<Navigate to="/cliente/login" replace />} />
