@@ -93,8 +93,12 @@ function PortalRoutes() {
               <Route path="concluidas" element={<ConcluidasPage />} />
               <Route path="nao-entregues" element={<CortesQuantidadePage />} />
               <Route path="pendentes-picagem" element={<PendentesPicagemHubPage />} />
-              <Route path="pedidos-mobile" element={<PedidosMobileListPage />} />
-              <Route path="pedidos-mobile/:pedidoId" element={<PedidosMobileDetailPage />} />
+              {/* Pedidos Mobile: só em /operador (staff mobile), fora do portal de logística. */}
+              <Route path="pedidos-mobile" element={<Navigate to={OPERADOR_PM_BASE} replace />} />
+              <Route
+                path="pedidos-mobile/:pedidoId"
+                element={<Navigate to={OPERADOR_PM_BASE} replace />}
+              />
               <Route path="cortes" element={<Navigate to="/nao-entregues" replace />} />
               <Route path="artigos" element={<Navigate to="/encomendas?vista=referencia" replace />} />
               <Route element={<RequireAdmin />}>

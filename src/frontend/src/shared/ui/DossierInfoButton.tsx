@@ -59,7 +59,8 @@ export function DossierInfoButton({
           setAnchor(ev.currentTarget)
         }}
         sx={{
-          color: 'text.secondary',
+          color: open ? 'primary.main' : 'text.secondary',
+          bgcolor: open ? 'action.selected' : 'transparent',
           // Touch confortável sem aumentar o layout da linha em excesso.
           minWidth: 36,
           minHeight: 36,
@@ -77,11 +78,28 @@ export function DossierInfoButton({
         transformOrigin={{ vertical: 'top', horizontal: 'left' }}
         onClick={(ev) => ev.stopPropagation()}
         slotProps={{
+          backdrop: {
+            sx: {
+              backgroundColor: (theme) =>
+                theme.palette.mode === 'dark'
+                  ? 'rgba(0, 0, 0, 0.45)'
+                  : 'rgba(15, 23, 42, 0.28)',
+            },
+          },
           paper: {
+            elevation: 12,
             sx: {
               p: 1.5,
               maxWidth: 360,
               minWidth: 240,
+              border: 1,
+              borderColor: 'divider',
+              bgcolor: 'background.paper',
+              backgroundImage: 'none',
+              boxShadow: (theme) =>
+                theme.palette.mode === 'dark'
+                  ? '0 12px 40px rgba(0,0,0,0.65), 0 0 0 1px rgba(255,255,255,0.08)'
+                  : '0 12px 32px rgba(15,23,42,0.18)',
             },
           },
         }}
