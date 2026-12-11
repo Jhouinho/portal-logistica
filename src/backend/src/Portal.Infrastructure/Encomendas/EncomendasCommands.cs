@@ -231,6 +231,52 @@ public sealed class EncomendasCommands : IEncomendasCommands
         }
     }
 
+    public async Task<AutorizarLotePickingResponseDto> AutorizarLotePickingAsync(
+        IReadOnlyList<string> boStamps,
+        string usrLogin,
+        string? usrinis = null,
+        CancellationToken cancellationToken = default)
+    {
+        await using var connection = new SqlConnection(_options.ConnectionString);
+        await connection.OpenAsync(cancellationToken);
+
+        var payload = System.Text.Json.JsonSerializer.Serialize(
+            boStamps.Select(s => s.Trim()).Where(s => s.Length > 0).ToList());
+
+        try
+        {
+            await using var multi = await connection.QueryMultipleAsync(
+                new CommandDefinition(
+                    "dbo.sp_HCA_autorizar_lote_picking",
+                    new
+                    {
+                        bostamps = payload,
+                        usrlogin = usrLogin.Trim(),
+                        usrinis = string.IsNullOrWhiteSpace(usrinis) ? null : usrinis.Trim()
+                    },
+                    commandType: CommandType.StoredProcedure,
+                    commandTimeout: 120,
+                    cancellationToken: cancellationToken));
+
+            var incluidas = (await multi.ReadAsync<LoteIncluidaRow>()).ToList();
+            var excluidas = (await multi.ReadAsync<LoteExcluidaRow>()).ToList();
+
+            return new AutorizarLotePickingResponseDto(
+                incluidas.Select(r => new AutorizarLotePickingIncluidaDto(
+                    (r.BoStamp ?? string.Empty).Trim(),
+                    r.Obrano)).ToList(),
+                excluidas.Select(r => new AutorizarLotePickingExcluidaDto(
+                    (r.BoStamp ?? string.Empty).Trim(),
+                    r.Obrano,
+                    (r.Motivo ?? string.Empty).Trim())).ToList());
+        }
+        catch (SqlException ex)
+        {
+            SqlBusinessErrorMapper.ThrowMappedOrRethrow(ex);
+            throw;
+        }
+    }
+
     public Task<PickWorkflowAtualizadaDto> PickingStartAsync(
         string boStamp,
         string usrLogin,
@@ -470,5 +516,18 @@ public sealed class EncomendasCommands : IEncomendasCommands
         public bool fechada { get; init; }
         public int obrano { get; init; }
         public string? motivo { get; init; }
+    }
+
+    private sealed class LoteIncluidaRow
+    {
+        public string? BoStamp { get; init; }
+        public int? Obrano { get; init; }
+    }
+
+    private sealed class LoteExcluidaRow
+    {
+        public string? BoStamp { get; init; }
+        public int? Obrano { get; init; }
+        public string? Motivo { get; init; }
     }
 }

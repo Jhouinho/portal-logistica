@@ -349,6 +349,47 @@ public sealed class EncomendasController : ControllerBase
         return !string.IsNullOrWhiteSpace(byLogin?.Login) ? byLogin.Login : identityName;
     }
 
+    [HttpPost("autorizar-lote-picking")]
+    public async Task<ActionResult<AutorizarLotePickingResponseDto>> AutorizarLotePicking(
+        [FromBody] AutorizarLotePickingRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        var login = User.Identity?.Name;
+        if (string.IsNullOrWhiteSpace(login))
+            return Unauthorized();
+
+        try
+        {
+            var iniciais = await ResolveIniciaisClaimAsync(cancellationToken);
+            var result = await _service.AutorizarLotePickingAsync(
+                request,
+                login,
+                iniciais,
+                cancellationToken);
+
+            await _hub.Clients.Group("operacoes").SendAsync(
+                OperacoesHubEvents.EncomendaAlterada,
+                new { lotePicking = true, incluidas = result.Incluidas.Count },
+                cancellationToken);
+
+            return Ok(result);
+        }
+        catch (PortalBusinessException ex)
+        {
+            return StatusCode(ex.StatusCode, new ProblemDetails
+            {
+                Title = ex.StatusCode switch
+                {
+                    404 => "Não encontrado",
+                    409 => "Conflito",
+                    _ => "Pedido inválido"
+                },
+                Detail = ex.Message,
+                Status = ex.StatusCode
+            });
+        }
+    }
+
     [HttpPatch("linhas/{biStamp}/quantidade-autorizada")]
     public async Task<ActionResult<QuantidadeAutorizadaAtualizadaDto>> AtualizarQuantidadeAutorizada(
         string biStamp,

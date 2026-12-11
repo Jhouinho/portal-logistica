@@ -7,7 +7,8 @@
 -- Ao criar previsão: pré-preenche linhas (Ref + Cor) a partir de encomendas
 -- abertas no período (ndos=1, fechada=0, dataobra no intervalo),
 -- apenas artigos com STOBS.u_dispPort=1 e restante > 0.
--- QuantidadePrevista = 0 (operador preenche depois).
+-- QuantidadePrevista = 0 (histórico). Em deploy actual: ver 106
+-- (soma do restante das encomendas; operador só ajusta excepções).
 -- Semântica de Cor = BI.u_cor (exacta, sem TRIM).
 -- =============================================================================
 

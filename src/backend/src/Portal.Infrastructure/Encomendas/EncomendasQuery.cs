@@ -14,7 +14,9 @@ public sealed class EncomendasQuery : IEncomendasQuery
     private readonly PhcOptions _options;
 
     /// <summary>
-    /// PR2-B2 / PR3-C — Disponibilidade operacional = Previsto − Alocado (previsão aberta, Ref + BI.u_cor).
+    /// PR2-B2 / PR3-C / 110 — Disponibilidade = Previsto − Alocado (previsão aberta, Ref + BI.u_cor).
+    /// Alocado só conta autorizações com u_prevId na previsão e encomenda ndos=1 ainda aberta
+    /// (fecho ndos=65 limpa u_prevId e consome Previsto — ver sp_HCA_fechar_expedicao_dossier).
     /// Pode ser negativo quando Alocado &gt; Previsto. Sem linha de previsão → 0. Não usa ST.stock.
     /// Mantém o nome de coluna stock_disponivel no SELECT por compatibilidade de mapeamento DTO.
     /// </summary>
@@ -27,12 +29,17 @@ public sealed class EncomendasQuery : IEncomendasQuery
                     INNER JOIN dbo.bi bi_a WITH (NOLOCK)
                         ON bi_a.bistamp COLLATE DATABASE_DEFAULT
                          = bi2a.bi2stamp COLLATE DATABASE_DEFAULT
+                    INNER JOIN dbo.bo bo_a WITH (NOLOCK)
+                        ON bo_a.bostamp COLLATE DATABASE_DEFAULT
+                         = bi_a.bostamp COLLATE DATABASE_DEFAULT
                     WHERE LTRIM(RTRIM(ISNULL(bi2a.u_previd, ''))) COLLATE DATABASE_DEFAULT
                           = CONVERT(varchar(50), p.Id) COLLATE DATABASE_DEFAULT
                       AND LTRIM(RTRIM(bi_a.ref)) COLLATE DATABASE_DEFAULT
                           = LTRIM(RTRIM(l.ref)) COLLATE DATABASE_DEFAULT
                       AND bi_a.u_cor COLLATE DATABASE_DEFAULT
                           = bi_cap.u_cor COLLATE DATABASE_DEFAULT
+                      AND bo_a.ndos = 1
+                      AND ISNULL(bo_a.fechada, 0) = 0
                 ), 0)
             FROM dbo.u_HcaPrevEntrada p WITH (NOLOCK)
             INNER JOIN dbo.u_HcaPrevEntradaLin lin WITH (NOLOCK)
@@ -785,7 +792,7 @@ public sealed class EncomendasQuery : IEncomendasQuery
         await using var connection = new SqlConnection(_options.ConnectionString);
         await connection.OpenAsync(cancellationToken);
 
-        // B2 restrito a ChavesPagina (OPENJSON) — sem filtros ndos/fecho/pronta_picking no alocado.
+        // B2 restrito a ChavesPagina — Alocado só ndos=1 aberta com u_prevId (110).
         const string sql = """
             ;WITH ChavesLinhas AS (
                 SELECT DISTINCT
@@ -807,6 +814,8 @@ public sealed class EncomendasQuery : IEncomendasQuery
                 INNER JOIN dbo.bi bi_a WITH (NOLOCK)
                     ON LTRIM(RTRIM(bi_a.ref)) = k.ref
                    AND bi_a.u_cor = k.cor
+                INNER JOIN dbo.bo bo_a WITH (NOLOCK)
+                    ON bo_a.bostamp = bi_a.bostamp
                 INNER JOIN dbo.bi2 bi2a WITH (NOLOCK)
                     ON bi2a.bi2stamp = bi_a.bistamp
                 WHERE bi2a.u_previd IN (
@@ -814,6 +823,8 @@ public sealed class EncomendasQuery : IEncomendasQuery
                     FROM dbo.u_HcaPrevEntrada p WITH (NOLOCK)
                     WHERE ISNULL(p.Fechada, 0) = 0
                 )
+                  AND bo_a.ndos = 1
+                  AND ISNULL(bo_a.fechada, 0) = 0
                 GROUP BY
                     bi2a.u_previd,
                     LTRIM(RTRIM(bi_a.ref)),

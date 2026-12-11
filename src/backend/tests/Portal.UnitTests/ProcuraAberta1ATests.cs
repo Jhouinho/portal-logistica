@@ -446,6 +446,11 @@ public sealed class ProcuraAberta1ATests
             CancellationToken cancellationToken = default) =>
             throw new NotImplementedException();
 
+        public Task<AutorizarLotePickingResponseDto> AutorizarLotePickingAsync(
+            IReadOnlyList<string> boStamps, string usrLogin, string? usrinis = null,
+            CancellationToken cancellationToken = default) =>
+            throw new NotImplementedException();
+
         public Task<PickWorkflowAtualizadaDto> PickingStartAsync(
             string boStamp, string usrLogin, string? usrinis = null, CancellationToken cancellationToken = default) =>
             throw new NotImplementedException();

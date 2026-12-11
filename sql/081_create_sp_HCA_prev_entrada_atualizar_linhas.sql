@@ -5,8 +5,9 @@
 -- Pré-requisito: 075 (Cor); 076 (obter); 079 (seed na criação)
 -- =============================================================================
 -- Actualiza previsão ABERTA: adiciona Ref+Cor novos das encomendas abertas
--- no período da previsão. Linhas já existentes NÃO são alteradas
--- (quantidade prevista / cor / ref mantêm-se).
+-- no período da previsão. Histórico: linhas existentes NÃO alteradas.
+-- Deploy actual: ver 106 — novas linhas com soma restante; qty=0 actualizada;
+-- qty > 0 intacta.
 -- =============================================================================
 
 SET NOCOUNT ON;

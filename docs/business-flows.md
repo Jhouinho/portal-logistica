@@ -249,16 +249,37 @@ Regras:
 
 ---
 
+## Fluxo de Autorizar lote → Picking (Em Aberto)
+
+**IMPLEMENTADO** (`sp_HCA_autorizar_lote_picking` / `114`):
+
+1. Em Aberto: seleccionar N encomendas (ou «todas as visíveis» após filtros, ex. Transportadora).
+2. `POST /encomendas/autorizar-lote-picking` com `boStamps` na **ordem da lista**.
+3. Por encomenda (nessa ordem): se todas as necessidades Ref+Cor cabem no Stock Previsto (Disponível), autoriza restante + `u_pickrdy=1`; senão exclui com motivo.
+4. Não cria dossier 66. Não autoriza parcialmente dentro de uma encomenda.
+
+---
+
 ## Fluxo de Quantidade Autorizada
 
 Capacidade operacional actual (**IMPLEMENTADO** / alinhado a [`PROJECT-STATE.md`](./PROJECT-STATE.md) e `sp_HCA_atualizar_qtd_autorizada` PR3-C):
 
 ```text
 Disponibilidade UI/API (coluna ainda chamada stock_disponivel por legado)
-  = QuantidadePrevista (previsão aberta, Ref + Cor)
-  − SUM(u_qtdaut alocado nessa previsão para o mesmo Ref+Cor)
+  = QuantidadePrevista (previsão aberta / livro contínuo, Ref + Cor)
+  − SUM(u_qtdaut com u_prevId nessa previsão, encomenda ndos=1 ainda aberta)
 
 Pode ser negativa. Não usa ST.stock. Não altera ST.stock.
+
+Fecho operacional ndos=65 (Concluídas) via Portal: consome Previsto (− u_qtdaut Ref+Cor) e limpa u_prevId
+nas linhas ndos=1 da cadeia 65→66→1 → Alocado liberta; Disponível = Previsto restante.
+Reabrir 65 (Portal): repõe Previsto e u_prevId.
+
+Issue a ver: fecho/reabrir 65 só no PHC (sem SP Portal) não actualiza Stock Previsto —
+ver docs/issue-stock-previsto-fecho-65-phc.md.
+
+UI Stock Previsto — «Actualizar de encomendas» (`117`): simula propostas (zeros/novas ou todas),
+assinala linhas no rascunho; só grava ao «Guardar alterações».
 ```
 
 ```mermaid

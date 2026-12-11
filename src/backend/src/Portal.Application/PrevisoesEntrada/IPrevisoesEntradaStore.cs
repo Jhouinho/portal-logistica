@@ -16,6 +16,8 @@ public sealed record PrevisaoEntradaLinhaRow(
     string Ref,
     string Cor,
     string Design,
+    string Origem,
+    bool Ultrapassada,
     decimal QuantidadePrevista,
     decimal QuantidadeAlocada,
     decimal QuantidadeDisponivel);
@@ -39,18 +41,15 @@ public interface IPrevisoesEntradaStore
 
     Task<PrevisaoEntradaDetalheRow?> ObterAsync(Guid id, CancellationToken cancellationToken = default);
 
-    Task<(Guid Id, DateOnly DataInicio, DateOnly DataFim)> CriarAsync(
-        DateOnly dataInicio,
-        DateOnly dataFim,
+    /// <summary>Garante o livro contínuo (cria com seed de encomendas se ainda não existir).</summary>
+    Task<Guid> GarantirAsync(
         string usrLogin,
         CancellationToken cancellationToken = default);
 
     Task<PrevisaoEntradaDetalheRow> GuardarAsync(
         Guid id,
         string usrLogin,
-        DateOnly dataInicio,
-        DateOnly dataFim,
-        IReadOnlyList<(string Ref, string Cor, decimal QuantidadePrevista)> linhas,
+        IReadOnlyList<(string Ref, string Cor, string Origem, decimal QuantidadePrevista)> linhas,
         CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<PrevisaoArtigoSugestaoRow>> SugerirArtigosAsync(
@@ -64,13 +63,24 @@ public interface IPrevisoesEntradaStore
         int limit = 30,
         CancellationToken cancellationToken = default);
 
-    Task<PrevisaoEntradaDetalheRow> FecharAsync(
+    /// <param name="modo">"zeros" = só qty 0 + novas; "todas" = alinhar todas ao restante.</param>
+    Task<(PrevisaoEntradaDetalheRow Detalhe, int LinhasAdicionadas, int LinhasActualizadas)> AtualizarLinhasAsync(
         Guid id,
         string usrLogin,
+        string modo = "zeros",
         CancellationToken cancellationToken = default);
 
-    Task<(PrevisaoEntradaDetalheRow Detalhe, int LinhasAdicionadas)> AtualizarLinhasAsync(
+    /// <summary>Propostas sem gravar (UI rascunho).</summary>
+    Task<IReadOnlyList<PrevisaoAtualizarPropostaRow>> SimularAtualizarLinhasAsync(
         Guid id,
-        string usrLogin,
+        string modo = "zeros",
         CancellationToken cancellationToken = default);
 }
+
+public sealed record PrevisaoAtualizarPropostaRow(
+    string Ref,
+    string Cor,
+    string Design,
+    decimal QuantidadeAtual,
+    decimal QuantidadeProposta,
+    bool Nova);

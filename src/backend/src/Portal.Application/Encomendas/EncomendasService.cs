@@ -506,6 +506,38 @@ public sealed class EncomendasService
             cancellationToken);
     }
 
+    public async Task<AutorizarLotePickingResponseDto> AutorizarLotePickingAsync(
+        AutorizarLotePickingRequest request,
+        string usrLogin,
+        string? usrinis = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(usrLogin))
+            throw new PortalBusinessException("Utilizador não autenticado.", 401);
+
+        // Preservar ordem do ecrã (1.ª ocorrência de cada stamp).
+        var stamps = new List<string>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var raw in request.BoStamps ?? Array.Empty<string>())
+        {
+            if (string.IsNullOrWhiteSpace(raw)) continue;
+            var t = raw.Trim();
+            if (seen.Add(t))
+                stamps.Add(t);
+        }
+
+        if (stamps.Count == 0)
+            throw new PortalBusinessException("Seleccione pelo menos uma encomenda.", 400);
+        if (stamps.Count > 200)
+            throw new PortalBusinessException("Máximo de 200 encomendas por lote.", 400);
+
+        return await _commands.AutorizarLotePickingAsync(
+            stamps,
+            usrLogin.Trim(),
+            usrinis,
+            cancellationToken);
+    }
+
     public async Task<UrgenteAtualizadaDto> MarcarUrgenteAsync(
         string boStamp,
         MarcarUrgenteRequest request,

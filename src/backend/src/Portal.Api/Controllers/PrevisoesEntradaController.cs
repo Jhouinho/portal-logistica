@@ -25,6 +25,22 @@ public sealed class PrevisoesEntradaController : ControllerBase
         return Ok(await _service.ListarAsync(cancellationToken));
     }
 
+    /// <summary>Livro contínuo de previsão (cria com seed de encomendas se ainda não existir).</summary>
+    [HttpGet("atual")]
+    public async Task<ActionResult<PrevisaoEntradaDetalheDto>> ObterAtual(
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var login = User.Identity?.Name ?? string.Empty;
+            return Ok(await _service.ObterAtualAsync(login, cancellationToken));
+        }
+        catch (PortalBusinessException ex)
+        {
+            return StatusCode(ex.StatusCode, Problem(ex));
+        }
+    }
+
     [HttpGet("artigos/sugestoes")]
     public async Task<ActionResult<IReadOnlyList<PrevisaoArtigoSugestaoDto>>> Sugestoes(
         [FromQuery] string? q,
@@ -61,23 +77,6 @@ public sealed class PrevisoesEntradaController : ControllerBase
         return item is null ? NotFound() : Ok(item);
     }
 
-    [HttpPost]
-    public async Task<ActionResult<PrevisaoEntradaDetalheDto>> Criar(
-        [FromBody] CriarPrevisaoEntradaRequest request,
-        CancellationToken cancellationToken)
-    {
-        try
-        {
-            var login = User.Identity?.Name ?? string.Empty;
-            var created = await _service.CriarAsync(request, login, cancellationToken);
-            return CreatedAtAction(nameof(Obter), new { id = created.Id }, created);
-        }
-        catch (PortalBusinessException ex)
-        {
-            return StatusCode(ex.StatusCode, Problem(ex));
-        }
-    }
-
     [HttpPut("{id:guid}")]
     public async Task<ActionResult<PrevisaoEntradaDetalheDto>> Guardar(
         Guid id,
@@ -96,37 +95,42 @@ public sealed class PrevisoesEntradaController : ControllerBase
         }
     }
 
-    [HttpPost("{id:guid}/fechar")]
-    public async Task<ActionResult<PrevisaoEntradaDetalheDto>> Fechar(
-        Guid id,
-        CancellationToken cancellationToken)
-    {
-        try
-        {
-            var login = User.Identity?.Name ?? string.Empty;
-            var closed = await _service.FecharAsync(id, login, cancellationToken);
-            return Ok(closed);
-        }
-        catch (PortalBusinessException ex)
-        {
-            return StatusCode(ex.StatusCode, Problem(ex));
-        }
-    }
+    public sealed record AtualizarLinhasRequest(string? Modo = "zeros", bool Simular = true);
 
     public sealed record AtualizarLinhasResponse(
-        PrevisaoEntradaDetalheDto Detalhe,
-        int LinhasAdicionadas);
+        PrevisaoEntradaDetalheDto? Detalhe,
+        int LinhasAdicionadas,
+        int LinhasActualizadas,
+        IReadOnlyList<PrevisoesEntradaService.PrevisaoAtualizarPropostaDto>? Propostas);
 
     [HttpPost("{id:guid}/atualizar-linhas")]
     public async Task<ActionResult<AtualizarLinhasResponse>> AtualizarLinhas(
         Guid id,
+        [FromBody] AtualizarLinhasRequest? request,
         CancellationToken cancellationToken)
     {
         try
         {
             var login = User.Identity?.Name ?? string.Empty;
-            var (detalhe, n) = await _service.AtualizarLinhasAsync(id, login, cancellationToken);
-            return Ok(new AtualizarLinhasResponse(detalhe, n));
+            var modo = request?.Modo ?? "zeros";
+            var simular = request?.Simular ?? true;
+
+            if (simular)
+            {
+                var sim = await _service.SimularAtualizarLinhasAsync(id, modo, cancellationToken);
+                return Ok(new AtualizarLinhasResponse(
+                    null,
+                    sim.LinhasAdicionadas,
+                    sim.LinhasActualizadas,
+                    sim.Propostas));
+            }
+
+            var (detalhe, n, u) = await _service.AtualizarLinhasAsync(
+                id,
+                login,
+                modo,
+                cancellationToken);
+            return Ok(new AtualizarLinhasResponse(detalhe, n, u, null));
         }
         catch (PortalBusinessException ex)
         {

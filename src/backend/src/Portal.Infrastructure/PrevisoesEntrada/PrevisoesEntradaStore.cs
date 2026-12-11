@@ -64,9 +64,7 @@ public sealed class PrevisoesEntradaStore : IPrevisoesEntradaStore
         return MapDetalhe(cab, linhas);
     }
 
-    public async Task<(Guid Id, DateOnly DataInicio, DateOnly DataFim)> CriarAsync(
-        DateOnly dataInicio,
-        DateOnly dataFim,
+    public async Task<Guid> GarantirAsync(
         string usrLogin,
         CancellationToken cancellationToken = default)
     {
@@ -74,8 +72,6 @@ public sealed class PrevisoesEntradaStore : IPrevisoesEntradaStore
         await connection.OpenAsync(cancellationToken);
 
         var p = new DynamicParameters();
-        p.Add("dataInicio", dataInicio.ToDateTime(TimeOnly.MinValue));
-        p.Add("dataFim", dataFim.ToDateTime(TimeOnly.MinValue));
         p.Add("usrlogin", usrLogin ?? string.Empty);
         p.Add("id", dbType: DbType.Guid, direction: ParameterDirection.Output);
 
@@ -83,29 +79,24 @@ public sealed class PrevisoesEntradaStore : IPrevisoesEntradaStore
         {
             var row = await connection.QuerySingleAsync<CriarDb>(
                 new CommandDefinition(
-                    "dbo.sp_HCA_prev_entrada_criar",
+                    "dbo.sp_HCA_prev_entrada_garantir",
                     p,
                     commandType: CommandType.StoredProcedure,
                     cancellationToken: cancellationToken));
 
-            return (
-                row.Id,
-                DateOnly.FromDateTime(row.DataInicio),
-                DateOnly.FromDateTime(row.DataFim));
+            return row.Id;
         }
         catch (SqlException ex)
         {
             SqlBusinessErrorMapper.ThrowMappedOrRethrow(ex);
-            throw; // unreachable — satisfaz o compilador
+            throw;
         }
     }
 
     public async Task<PrevisaoEntradaDetalheRow> GuardarAsync(
         Guid id,
         string usrLogin,
-        DateOnly dataInicio,
-        DateOnly dataFim,
-        IReadOnlyList<(string Ref, string Cor, decimal QuantidadePrevista)> linhas,
+        IReadOnlyList<(string Ref, string Cor, string Origem, decimal QuantidadePrevista)> linhas,
         CancellationToken cancellationToken = default)
     {
         await using var connection = new SqlConnection(_options.ConnectionString);
@@ -116,6 +107,7 @@ public sealed class PrevisoesEntradaStore : IPrevisoesEntradaStore
             {
                 @ref = l.Ref,
                 cor = l.Cor ?? string.Empty,
+                origem = l.Origem ?? string.Empty,
                 quantidadePrevista = l.QuantidadePrevista
             }));
 
@@ -128,9 +120,7 @@ public sealed class PrevisoesEntradaStore : IPrevisoesEntradaStore
                     {
                         id,
                         usrlogin = usrLogin ?? string.Empty,
-                        linhas = payload,
-                        dataInicio = dataInicio.ToDateTime(TimeOnly.MinValue),
-                        dataFim = dataFim.ToDateTime(TimeOnly.MinValue)
+                        linhas = payload
                     },
                     commandType: CommandType.StoredProcedure,
                     cancellationToken: cancellationToken));
@@ -198,51 +188,31 @@ public sealed class PrevisoesEntradaStore : IPrevisoesEntradaStore
             .ToList();
     }
 
-    public async Task<PrevisaoEntradaDetalheRow> FecharAsync(
+    public async Task<(PrevisaoEntradaDetalheRow Detalhe, int LinhasAdicionadas, int LinhasActualizadas)> AtualizarLinhasAsync(
         Guid id,
         string usrLogin,
+        string modo = "zeros",
         CancellationToken cancellationToken = default)
     {
         await using var connection = new SqlConnection(_options.ConnectionString);
         await connection.OpenAsync(cancellationToken);
 
-        try
-        {
-            await using var multi = await connection.QueryMultipleAsync(
-                new CommandDefinition(
-                    "dbo.sp_HCA_prev_entrada_fechar",
-                    new { id, usrlogin = usrLogin ?? string.Empty },
-                    commandType: CommandType.StoredProcedure,
-                    cancellationToken: cancellationToken));
-
-            var cab = await multi.ReadSingleOrDefaultAsync<CabDb>();
-            if (cab is null)
-                throw new PortalBusinessException("Previsão não encontrada.", 404);
-
-            var linhasDb = (await multi.ReadAsync<LinhaDb>()).ToList();
-            return MapDetalhe(cab, linhasDb);
-        }
-        catch (SqlException ex)
-        {
-            SqlBusinessErrorMapper.ThrowMappedOrRethrow(ex);
-            throw;
-        }
-    }
-
-    public async Task<(PrevisaoEntradaDetalheRow Detalhe, int LinhasAdicionadas)> AtualizarLinhasAsync(
-        Guid id,
-        string usrLogin,
-        CancellationToken cancellationToken = default)
-    {
-        await using var connection = new SqlConnection(_options.ConnectionString);
-        await connection.OpenAsync(cancellationToken);
+        var modoN = string.Equals(modo, "todas", StringComparison.OrdinalIgnoreCase)
+            ? "todas"
+            : "zeros";
 
         try
         {
             await using var multi = await connection.QueryMultipleAsync(
                 new CommandDefinition(
                     "dbo.sp_HCA_prev_entrada_atualizar_linhas",
-                    new { id, usrlogin = usrLogin ?? string.Empty },
+                    new
+                    {
+                        id,
+                        usrlogin = usrLogin ?? string.Empty,
+                        modo = modoN,
+                        simular = false
+                    },
                     commandType: CommandType.StoredProcedure,
                     cancellationToken: cancellationToken));
 
@@ -252,7 +222,55 @@ public sealed class PrevisoesEntradaStore : IPrevisoesEntradaStore
                 throw new PortalBusinessException("Previsão não encontrada.", 404);
 
             var linhasDb = (await multi.ReadAsync<LinhaDb>()).ToList();
-            return (MapDetalhe(cab, linhasDb), meta?.LinhasAdicionadas ?? 0);
+            return (
+                MapDetalhe(cab, linhasDb),
+                meta?.LinhasAdicionadas ?? 0,
+                meta?.LinhasActualizadas ?? 0);
+        }
+        catch (SqlException ex)
+        {
+            SqlBusinessErrorMapper.ThrowMappedOrRethrow(ex);
+            throw;
+        }
+    }
+
+    public async Task<IReadOnlyList<PrevisaoAtualizarPropostaRow>> SimularAtualizarLinhasAsync(
+        Guid id,
+        string modo = "zeros",
+        CancellationToken cancellationToken = default)
+    {
+        await using var connection = new SqlConnection(_options.ConnectionString);
+        await connection.OpenAsync(cancellationToken);
+
+        var modoN = string.Equals(modo, "todas", StringComparison.OrdinalIgnoreCase)
+            ? "todas"
+            : "zeros";
+
+        try
+        {
+            var rows = await connection.QueryAsync<PropostaDb>(
+                new CommandDefinition(
+                    "dbo.sp_HCA_prev_entrada_atualizar_linhas",
+                    new
+                    {
+                        id,
+                        usrlogin = string.Empty,
+                        modo = modoN,
+                        simular = true
+                    },
+                    commandType: CommandType.StoredProcedure,
+                    cancellationToken: cancellationToken));
+
+            return rows
+                .Where(r => r.Alterada)
+                .Select(r => new PrevisaoAtualizarPropostaRow(
+                    (r.Ref ?? string.Empty).Trim(),
+                    r.Cor ?? string.Empty,
+                    (r.Design ?? string.Empty).Trim(),
+                    r.QuantidadeAtual,
+                    r.QuantidadeProposta,
+                    r.Nova))
+                .ToList();
         }
         catch (SqlException ex)
         {
@@ -275,6 +293,8 @@ public sealed class PrevisoesEntradaStore : IPrevisoesEntradaStore
                 (l.Ref ?? string.Empty).Trim(),
                 l.Cor ?? string.Empty,
                 (l.Design ?? string.Empty).Trim(),
+                (l.Origem ?? string.Empty).Trim(),
+                l.Ultrapassada,
                 l.QuantidadePrevista,
                 l.QuantidadeAlocada,
                 l.QuantidadeDisponivel)).ToList());
@@ -308,6 +328,8 @@ public sealed class PrevisoesEntradaStore : IPrevisoesEntradaStore
         public string? Ref { get; init; }
         public string? Cor { get; init; }
         public string? Design { get; init; }
+        public string? Origem { get; init; }
+        public bool Ultrapassada { get; init; }
         public decimal QuantidadePrevista { get; init; }
         public decimal QuantidadeAlocada { get; init; }
         public decimal QuantidadeDisponivel { get; init; }
@@ -316,8 +338,6 @@ public sealed class PrevisoesEntradaStore : IPrevisoesEntradaStore
     private sealed class CriarDb
     {
         public Guid Id { get; init; }
-        public DateTime DataInicio { get; init; }
-        public DateTime DataFim { get; init; }
     }
 
     private sealed class SugestaoDb
@@ -334,5 +354,17 @@ public sealed class PrevisoesEntradaStore : IPrevisoesEntradaStore
     private sealed class AtualizarMetaDb
     {
         public int LinhasAdicionadas { get; init; }
+        public int LinhasActualizadas { get; init; }
+    }
+
+    private sealed class PropostaDb
+    {
+        public string? Ref { get; init; }
+        public string? Cor { get; init; }
+        public string? Design { get; init; }
+        public decimal QuantidadeAtual { get; init; }
+        public decimal QuantidadeProposta { get; init; }
+        public bool Nova { get; init; }
+        public bool Alterada { get; init; }
     }
 }

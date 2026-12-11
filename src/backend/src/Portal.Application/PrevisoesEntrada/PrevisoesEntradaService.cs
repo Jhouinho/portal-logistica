@@ -17,6 +17,8 @@ public sealed record PrevisaoEntradaLinhaDto(
     string Ref,
     string Cor,
     string Design,
+    string Origem,
+    bool Ultrapassada,
     decimal QuantidadePrevista,
     decimal QuantidadeAlocada,
     decimal QuantidadeDisponivel);
@@ -30,16 +32,13 @@ public sealed record PrevisaoEntradaDetalheDto(
     string? FechadaPor,
     IReadOnlyList<PrevisaoEntradaLinhaDto> Linhas);
 
-public sealed record CriarPrevisaoEntradaRequest(string DataInicio, string DataFim);
-
 public sealed record GuardarPrevisaoEntradaLinhaRequest(
     string Ref,
     string? Cor,
+    string? Origem,
     decimal QuantidadePrevista);
 
 public sealed record GuardarPrevisaoEntradaRequest(
-    string DataInicio,
-    string DataFim,
     IReadOnlyList<GuardarPrevisaoEntradaLinhaRequest> Linhas);
 
 public sealed record PrevisaoArtigoSugestaoDto(string Ref, string Design);
@@ -78,15 +77,13 @@ public sealed class PrevisoesEntradaService
         return row is null ? null : MapDetalhe(row);
     }
 
-    public async Task<PrevisaoEntradaDetalheDto> CriarAsync(
-        CriarPrevisaoEntradaRequest request,
+    public async Task<PrevisaoEntradaDetalheDto> ObterAtualAsync(
         string usrLogin,
         CancellationToken cancellationToken = default)
     {
-        var (inicio, fim) = ParsePeriodo(request.DataInicio, request.DataFim);
-        var created = await _store.CriarAsync(inicio, fim, usrLogin, cancellationToken);
-        var detalhe = await _store.ObterAsync(created.Id, cancellationToken)
-                      ?? throw new PortalBusinessException("Previsão criada mas não encontrada.", 500);
+        var id = await _store.GarantirAsync(usrLogin, cancellationToken);
+        var detalhe = await _store.ObterAsync(id, cancellationToken)
+                      ?? throw new PortalBusinessException("Previsão contínua não encontrada.", 500);
         return MapDetalhe(detalhe);
     }
 
@@ -99,25 +96,23 @@ public sealed class PrevisoesEntradaService
         if (id == Guid.Empty)
             throw new PortalBusinessException("Id inválido.");
 
-        var (inicio, fim) = ParsePeriodo(request.DataInicio, request.DataFim);
-
         var linhas = (request.Linhas ?? Array.Empty<GuardarPrevisaoEntradaLinhaRequest>())
             .Where(l => !string.IsNullOrWhiteSpace(l.Ref))
             .Select(l => (
                 Ref: l.Ref.Trim(),
                 // Cor: sem TRIM — mesma semântica de BI.u_cor (NOT NULL).
                 Cor: l.Cor ?? string.Empty,
+                Origem: (l.Origem ?? string.Empty).Trim(),
                 Qty: l.QuantidadePrevista < 0 ? 0m : l.QuantidadePrevista))
             .GroupBy(l => (l.Ref, l.Cor))
             .Select(g =>
             {
                 var last = g.Last();
-                return (last.Ref, last.Cor, last.Qty);
+                return (last.Ref, last.Cor, last.Origem, last.Qty);
             })
             .ToList();
 
-        await _store.GuardarAsync(id, usrLogin, inicio, fim, linhas, cancellationToken);
-        // Releitura via obter: incluir Alocado/Disponível (guardar não os devolve).
+        await _store.GuardarAsync(id, usrLogin, linhas, cancellationToken);
         var refreshed = await _store.ObterAsync(id, cancellationToken)
                         ?? throw new PortalBusinessException("Previsão não encontrada.", 404);
         return MapDetalhe(refreshed);
@@ -145,28 +140,61 @@ public sealed class PrevisoesEntradaService
         return rows.Select(r => new PrevisaoCorSugestaoDto(r.Cor)).ToList();
     }
 
-    public async Task<PrevisaoEntradaDetalheDto> FecharAsync(
+    public async Task<(PrevisaoEntradaDetalheDto Detalhe, int LinhasAdicionadas, int LinhasActualizadas)> AtualizarLinhasAsync(
         Guid id,
         string usrLogin,
+        string modo = "zeros",
         CancellationToken cancellationToken = default)
     {
         if (id == Guid.Empty)
             throw new PortalBusinessException("Id inválido.");
 
-        var row = await _store.FecharAsync(id, usrLogin, cancellationToken);
-        return MapDetalhe(row);
+        var modoN = string.Equals(modo, "todas", StringComparison.OrdinalIgnoreCase)
+            ? "todas"
+            : "zeros";
+
+        var (row, n, u) = await _store.AtualizarLinhasAsync(id, usrLogin, modoN, cancellationToken);
+        return (MapDetalhe(row), n, u);
     }
 
-    public async Task<(PrevisaoEntradaDetalheDto Detalhe, int LinhasAdicionadas)> AtualizarLinhasAsync(
+    public sealed record PrevisaoAtualizarPropostaDto(
+        string Ref,
+        string Cor,
+        string Design,
+        decimal QuantidadeAtual,
+        decimal QuantidadeProposta,
+        bool Nova);
+
+    public sealed record SimularAtualizarLinhasResponseDto(
+        IReadOnlyList<PrevisaoAtualizarPropostaDto> Propostas,
+        int LinhasAdicionadas,
+        int LinhasActualizadas);
+
+    public async Task<SimularAtualizarLinhasResponseDto> SimularAtualizarLinhasAsync(
         Guid id,
-        string usrLogin,
+        string modo = "zeros",
         CancellationToken cancellationToken = default)
     {
         if (id == Guid.Empty)
             throw new PortalBusinessException("Id inválido.");
 
-        var (row, n) = await _store.AtualizarLinhasAsync(id, usrLogin, cancellationToken);
-        return (MapDetalhe(row), n);
+        var modoN = string.Equals(modo, "todas", StringComparison.OrdinalIgnoreCase)
+            ? "todas"
+            : "zeros";
+
+        var rows = await _store.SimularAtualizarLinhasAsync(id, modoN, cancellationToken);
+        var propostas = rows.Select(r => new PrevisaoAtualizarPropostaDto(
+            r.Ref,
+            r.Cor,
+            r.Design,
+            r.QuantidadeAtual,
+            r.QuantidadeProposta,
+            r.Nova)).ToList();
+
+        return new SimularAtualizarLinhasResponseDto(
+            propostas,
+            propostas.Count(p => p.Nova),
+            propostas.Count(p => !p.Nova));
     }
 
     private static PrevisaoEntradaDetalheDto MapDetalhe(PrevisaoEntradaDetalheRow row) =>
@@ -182,21 +210,11 @@ public sealed class PrevisoesEntradaService
                 l.Ref,
                 l.Cor,
                 l.Design,
+                l.Origem,
+                l.Ultrapassada,
                 l.QuantidadePrevista,
                 l.QuantidadeAlocada,
                 l.QuantidadeDisponivel)).ToList());
-
-    private static (DateOnly Inicio, DateOnly Fim) ParsePeriodo(string? dataInicio, string? dataFim)
-    {
-        if (!DateOnly.TryParse(dataInicio, out var inicio))
-            throw new PortalBusinessException("Data de início inválida.");
-        if (!DateOnly.TryParse(dataFim, out var fim))
-            throw new PortalBusinessException("Data de fim inválida.");
-        if (inicio > fim)
-            throw new PortalBusinessException(
-                "A data de início não pode ser posterior à data de fim.");
-        return (inicio, fim);
-    }
 
     private static string FormatDate(DateTime d) => d.ToString("yyyy-MM-dd");
 

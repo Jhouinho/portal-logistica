@@ -437,17 +437,33 @@ Regras adicionais:
 - Disponibilidade da previsão pode ficar **negativa**.
 - Isto **não** altera `ST.stock`.
 
-### Previsões de entrada (**CONFIRMADO** / **IMPLEMENTADO**)
+### Previsões de entrada / Stock Previsto (**IMPLEMENTADO** — modelo contínuo 2026-11)
 
-`u_HcaPrevEntrada`: Id, DataInicio, DataFim, metadata, Fechada, FechadaEm, FechadaPor.
-
-`u_HcaPrevEntradaLin`: PrevisaoId, Ref, Cor, QuantidadePrevista.
+Livro contínuo (`107`): uma previsão aberta editável (Ref + Cor + QuantidadePrevista); UI **Stock Previsto**.
 
 | Regra | |
 | --- | --- |
-| Abertas | No máximo uma previsão aberta |
-| Fechada | Imutável |
-| Disponibilidade | Previsto − Alocado (pode ser negativa) |
+| Abertas | No máximo um livro contínuo aberto |
+| Disponibilidade | Previsto − Alocado (pode ser negativa); Alocado = `u_qtdaut` com `u_prevId`, `ndos=1` aberta |
+| Fecho Portal `ndos=65` | Consome Previsto + limpa `u_prevId` (`110`); reabrir repõe |
+| Cancelar encomenda | Limpa `u_prevId` sem consumir Previsto (`111`) |
+| Campos linha | `Origem` (texto, só filtro UI; sem coluna na grelha) (`112`/`113`) |
+| Filtros UI | Referência, Cor, Descrição, Origem, só ultrapassadas (Disponível &lt; 0) |
+| Lote → Picking | Em Aberto: multi-select; autoriza só encomendas cobertas por completo (ordem do ecrã); `u_pickrdy=1` (`114`) |
+| Actualizar de encomendas | Diálogo zeros/novas **ou** todas; simular (`117`) → rascunho assinalado → Guardar |
+
+**Issue a ver:** fecho do `65` feito **só no PHC** (sem SP Portal) não actualiza Stock Previsto — [`issue-stock-previsto-fecho-65-phc.md`](./issue-stock-previsto-fecho-65-phc.md).
+
+**Smoke UAT (Stock Previsto + lote)** — aplicar SQL `106`–`117` (ou pack regenerado) antes:
+
+| # | Passo | Esperado |
+| --- | --- | --- |
+| S1 | Admin → Stock Previsto; filtrar Ref/Cor/Origem / só ultrapassadas | Grelha filtra; Disponível = Previsto − Alocado |
+| S2 | «Actualizar de encomendas» → zeros/novas **ou** todas | Simula; linhas assinaladas no rascunho; **sem** gravar até Guardar |
+| S3 | Guardar alterações após S2 | Persistido; refetch coerente |
+| S4 | Em Aberto: multi-select N (ordem do ecrã) → autorizar lote | Só cobertas por completo → Picking; exclusões com motivo; sem 66 |
+| S5 | Circuito até Fechar expedição **no Portal** (65) | Previsto −=`u_qtdaut`; `u_prevId` limpo; reabrir repõe |
+| — | Fecho 65 **só no PHC** | **Não** testar como aceitação (issue adiada) |
 
 `BI2.u_previd` (varchar(50), NOT NULL):
 
@@ -849,7 +865,8 @@ SessionEndDateTime IS NULL
 7. ~~Validar `u_Kapps_Session_Docs` (pausa/retoma/aborto)~~ — **feito** §33–§34; multi-65 (linhas distintas) **feito** §35.  
 8. **Não** decidir “em curso” só com `SessionEndDateTime IS NULL` (ressalva UAT).  
 9. Operador / terminal / início a partir da sessão (com cautela).  
-10. Fonte PHC mais precisa para “A Preparar Entrega”, se existir evidência.
+10. Fonte PHC mais precisa para “A Preparar Entrega”, se existir evidência.  
+10b. **Stock Previsto — fecho `ndos=65` no PHC (fora do Portal)** — **A VER** (adiado). Hoje só a SP Portal (`110`) consome Previsto/liberta Alocado. Detalhe: [`issue-stock-previsto-fecho-65-phc.md`](./issue-stock-previsto-fecho-65-phc.md). Direcção: SP partilhada + trigger/`BO` ou IDU.
 
 ### UX / informação
 

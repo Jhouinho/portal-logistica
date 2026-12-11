@@ -65,22 +65,13 @@ export type ActivarAcessoResponse = {
   token: string
 }
 
-export type PrevisaoEntradaListaItem = {
-  id: string
-  dataInicio: string
-  dataFim: string
-  fechada: boolean
-  fechadaEm: string | null
-  fechadaPor: string | null
-  totalLinhas: number
-  quantidadeTotal: number
-}
-
 export type PrevisaoEntradaLinha = {
   id: string
   ref: string
   cor: string
   design: string
+  origem: string
+  ultrapassada: boolean
   quantidadePrevista: number
   quantidadeAlocada: number
   quantidadeDisponivel: number
@@ -690,21 +681,19 @@ export const api = {
       method: 'DELETE',
       body: JSON.stringify({ email }),
     }),
-  previsoesEntradaListar: () =>
-    request<PrevisaoEntradaListaItem[]>('/api/v1/previsoes-entrada'),
+  previsoesEntradaAtual: () =>
+    request<PrevisaoEntradaDetalhe>('/api/v1/previsoes-entrada/atual'),
   previsoesEntradaObter: (id: string) =>
     request<PrevisaoEntradaDetalhe>(`/api/v1/previsoes-entrada/${encodeURIComponent(id)}`),
-  previsoesEntradaCriar: (body: { dataInicio: string; dataFim: string }) =>
-    request<PrevisaoEntradaDetalhe>('/api/v1/previsoes-entrada', {
-      method: 'POST',
-      body: JSON.stringify(body),
-    }),
   previsoesEntradaGuardar: (
     id: string,
     body: {
-      dataInicio: string
-      dataFim: string
-      linhas: { ref: string; cor: string; quantidadePrevista: number }[]
+      linhas: {
+        ref: string
+        cor: string
+        origem?: string
+        quantidadePrevista: number
+      }[]
     },
   ) =>
     request<PrevisaoEntradaDetalhe>(
@@ -730,16 +719,27 @@ export const api = {
       `/api/v1/previsoes-entrada/cores/sugestoes?${params}`,
     )
   },
-  previsoesEntradaFechar: (id: string) =>
-    request<PrevisaoEntradaDetalhe>(
-      `/api/v1/previsoes-entrada/${encodeURIComponent(id)}/fechar`,
-      { method: 'POST' },
-    ),
-  previsoesEntradaAtualizarLinhas: (id: string) =>
-    request<{ detalhe: PrevisaoEntradaDetalhe; linhasAdicionadas: number }>(
-      `/api/v1/previsoes-entrada/${encodeURIComponent(id)}/atualizar-linhas`,
-      { method: 'POST' },
-    ),
+  previsoesEntradaAtualizarLinhas: (
+    id: string,
+    modo: 'zeros' | 'todas' = 'zeros',
+    simular = true,
+  ) =>
+    request<{
+      detalhe: PrevisaoEntradaDetalhe | null
+      linhasAdicionadas: number
+      linhasActualizadas: number
+      propostas: Array<{
+        ref: string
+        cor: string
+        design: string
+        quantidadeAtual: number
+        quantidadeProposta: number
+        nova: boolean
+      }> | null
+    }>(`/api/v1/previsoes-entrada/${encodeURIComponent(id)}/atualizar-linhas`, {
+      method: 'POST',
+      body: JSON.stringify({ modo, simular }),
+    }),
   encomendasAbertas: (params?: {
     dataDe?: string
     dataAte?: string
@@ -874,6 +874,14 @@ export const api = {
         }),
       },
     ),
+  autorizarLotePicking: (boStamps: string[]) =>
+    request<{
+      incluidas: { boStamp: string; obrano: number | null }[]
+      excluidas: { boStamp: string; obrano: number | null; motivo: string }[]
+    }>('/api/v1/encomendas/autorizar-lote-picking', {
+      method: 'POST',
+      body: JSON.stringify({ boStamps }),
+    }),
   pickingStart: (boStamp: string) =>
     request<PickWorkflowAtualizada>(
       `/api/v1/picking/${encodeURIComponent(boStamp)}/start`,

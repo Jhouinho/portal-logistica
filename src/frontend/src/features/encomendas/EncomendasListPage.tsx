@@ -375,6 +375,7 @@ export function EncomendasListPage({
   })
   const colCount =
     7 +
+    (modoListaEncomendas ? 1 : 0) + // checkbox selecção lote
     (mostraEntrega ? 1 : 0) +
     1 + // método de expedição (PR6)
     (mostraEstadoOperacional ? 1 : 0) +
@@ -447,6 +448,10 @@ export function EncomendasListPage({
   const [erroKapps, setErroKapps] = useState<Record<string, string>>({})
   const [savingPicking, setSavingPicking] = useState<Record<string, boolean>>({})
   const [savingUrgente, setSavingUrgente] = useState<Record<string, boolean>>({})
+  /** Selecção múltipla Em Aberto → autorizar lote + picking. */
+  const [selectedStamps, setSelectedStamps] = useState<Set<string>>(() => new Set())
+  const [confirmLotePicking, setConfirmLotePicking] = useState(false)
+  const [savingLotePicking, setSavingLotePicking] = useState(false)
   const [anterioresPorTratar, setAnterioresPorTratar] = useState<number | null>(null)
   const [anterioresPorTratarDetalhe, setAnterioresPorTratarDetalhe] = useState<EncomendaListaItem[]>(
     [],
@@ -467,6 +472,23 @@ export function EncomendasListPage({
     pickStatus,
     filtroSeparacao,
   ])
+
+  useEffect(() => {
+    if (!modoListaEncomendas) {
+      setSelectedStamps(new Set())
+      return
+    }
+    const alive = new Set(items.map((i) => i.boStamp))
+    setSelectedStamps((prev) => {
+      let changed = false
+      const next = new Set<string>()
+      for (const s of prev) {
+        if (alive.has(s)) next.add(s)
+        else changed = true
+      }
+      return changed ? next : prev
+    })
+  }, [items, modoListaEncomendas])
 
   useEffect(() => {
     let cancel = false
@@ -1044,6 +1066,76 @@ export function EncomendasListPage({
         delete copy[e.boStamp]
         return copy
       })
+    }
+  }
+
+  const selectedCount = selectedStamps.size
+  const allVisibleSelected =
+    modoListaEncomendas &&
+    items.length > 0 &&
+    items.every((i) => selectedStamps.has(i.boStamp))
+
+  function toggleSelectStamp(boStamp: string) {
+    setSelectedStamps((prev) => {
+      const next = new Set(prev)
+      if (next.has(boStamp)) next.delete(boStamp)
+      else next.add(boStamp)
+      return next
+    })
+  }
+
+  function seleccionarTodasVisiveis() {
+    setSelectedStamps(new Set(items.map((i) => i.boStamp)))
+  }
+
+  function limparSelecção() {
+    setSelectedStamps(new Set())
+  }
+
+  async function executarLotePicking() {
+    if (!modoListaEncomendas || selectedStamps.size === 0) return
+    // Ordem do ecrã (lista actual), não ordem de clique.
+    const boStamps = items
+      .filter((i) => selectedStamps.has(i.boStamp))
+      .map((i) => i.boStamp)
+    if (boStamps.length === 0) return
+
+    setSavingLotePicking(true)
+    setConfirmLotePicking(false)
+    try {
+      const res = await api.autorizarLotePicking(boStamps)
+      const incluidas = new Set(res.incluidas.map((x) => x.boStamp))
+      setItems((prev) => prev.filter((x) => !incluidas.has(x.boStamp)))
+      setTotal((t) => Math.max(0, t - res.incluidas.length))
+      setSelectedStamps((prev) => {
+        const next = new Set(prev)
+        for (const s of incluidas) next.delete(s)
+        return next
+      })
+      setExpandedStamps((prev) => {
+        const next = new Set(prev)
+        for (const s of incluidas) next.delete(s)
+        return next
+      })
+      const x = res.incluidas.length
+      const y = res.excluidas.length
+      setErroGravacao({
+        message:
+          x === 0
+            ? labels.lotePickingNenhuma
+            : y === 0
+              ? labels.lotePickingOkTodas.replace('{x}', String(x))
+              : labels.lotePickingOk.replace('{x}', String(x)).replace('{y}', String(y)),
+        severity: x === 0 ? 'warning' : 'success',
+      })
+      void invalidateEncomendasAbertasLista()
+    } catch (err) {
+      setErroGravacao({
+        message: err instanceof Error ? err.message : labels.erroGenerico,
+        severity: 'error',
+      })
+    } finally {
+      setSavingLotePicking(false)
     }
   }
 
@@ -1882,6 +1974,71 @@ export function EncomendasListPage({
 
       <GravacaoSnackbar snack={erroGravacao} onClose={() => setErroGravacao(null)} />
 
+      {modoListaEncomendas && selectedCount > 0 ? (
+        <Paper
+          variant="outlined"
+          sx={{
+            mb: 1.5,
+            px: 1.5,
+            py: 1,
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            gap: 1,
+          }}
+        >
+          <Typography variant="body2">
+            {selectedCount} seleccionada(s)
+          </Typography>
+          <Button size="small" onClick={seleccionarTodasVisiveis} disabled={allVisibleSelected}>
+            {labels.lotePickingSeleccionarTodas}
+          </Button>
+          <Button size="small" onClick={limparSelecção}>
+            {labels.lotePickingLimpar}
+          </Button>
+          <Button
+            size="small"
+            variant="contained"
+            sx={portalPrimaryCtaSx}
+            disabled={savingLotePicking}
+            onClick={() => setConfirmLotePicking(true)}
+          >
+            {savingLotePicking ? (
+              <CircularProgress size={16} color="inherit" />
+            ) : (
+              labels.lotePickingAccao
+            )}
+          </Button>
+        </Paper>
+      ) : null}
+
+      <Dialog
+        open={confirmLotePicking}
+        onClose={() => !savingLotePicking && setConfirmLotePicking(false)}
+        aria-labelledby="confirma-lote-picking-titulo"
+      >
+        <DialogTitle id="confirma-lote-picking-titulo">
+          {labels.lotePickingConfirmarTitulo}
+        </DialogTitle>
+        <DialogContent>
+          <DialogContentText>
+            {labels.lotePickingConfirmarMsg.replace('{n}', String(selectedCount))}
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions>
+          <Button disabled={savingLotePicking} onClick={() => setConfirmLotePicking(false)}>
+            {labels.cancelar}
+          </Button>
+          <Button
+            variant="contained"
+            disabled={savingLotePicking}
+            onClick={() => void executarLotePicking()}
+          >
+            {labels.confirmar}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
       {loading ? (
         <Box display="flex" justifyContent="center" alignItems="center" flex={1} py={6} minHeight={0}>
           <CircularProgress />
@@ -1911,6 +2068,7 @@ export function EncomendasListPage({
             >
               <Table size="small" sx={encomendasTableSx}>
               <colgroup>
+                {modoListaEncomendas ? <col style={{ width: '3%' }} /> : null}
                 <col style={{ width: '3%' }} />
                 <col style={{ width: modoDossier ? '9%' : '5%' }} />
                 <col style={{ width: mostraEstadoOperacional ? '18%' : '22%' }} />
@@ -1950,6 +2108,20 @@ export function EncomendasListPage({
                 }}
               >
                 <TableRow>
+                  {modoListaEncomendas ? (
+                    <TableCell padding="checkbox" sx={[portalColHeaderSx, { px: 0.25 }]}>
+                      <Checkbox
+                        size="small"
+                        indeterminate={selectedCount > 0 && !allVisibleSelected}
+                        checked={allVisibleSelected}
+                        onChange={() => {
+                          if (allVisibleSelected) limparSelecção()
+                          else seleccionarTodasVisiveis()
+                        }}
+                        inputProps={{ 'aria-label': labels.lotePickingSeleccionarTodas }}
+                      />
+                    </TableCell>
+                  ) : null}
                   <TableCell padding="checkbox" sx={[portalColHeaderSx, { px: 0.25 }]} />
                   <TableCell sx={portalColHeaderSx}>
                     {modoDossier ? labels.colDocumentos : 'Nº'}
@@ -2041,6 +2213,18 @@ export function EncomendasListPage({
                           ...urgenteRowSx(e.urgente),
                         }}
                       >
+                        {modoListaEncomendas ? (
+                          <TableCell padding="checkbox" onClick={(ev) => ev.stopPropagation()}>
+                            <Checkbox
+                              size="small"
+                              checked={selectedStamps.has(e.boStamp)}
+                              onChange={() => toggleSelectStamp(e.boStamp)}
+                              inputProps={{
+                                'aria-label': `Seleccionar encomenda ${fmtDocNo(e.numeroEncomenda)}`,
+                              }}
+                            />
+                          </TableCell>
+                        ) : null}
                         <TableCell padding="checkbox">
                           <IconButton
                             size="small"

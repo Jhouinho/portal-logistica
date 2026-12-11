@@ -25,6 +25,10 @@ Raiz do repo: [`../README.md`](../README.md).
 | Pendentes de Picagem (encomenda iniciada + Pending híbrido) | `PROJECT-STATE.md`, `business-flows.md`, `api-contract.md` — **≠** Em Picking; ressalva UAT misto Kapps+66 |
 | Fecho operacional Em Expedição → Concluídas | `PROJECT-STATE.md`, `business-flows.md`, `api-contract.md` — SPs `083`/`084` |
 | Autorização / alocação sem teto `ST.stock` | `PROJECT-STATE.md`, `business-flows.md`, SQL `068`/`069`/`082` |
+| Stock Previsto contínuo + consumo no fecho 65 (Portal) | `PROJECT-STATE.md`, `business-flows.md`, SQL `107`/`110`/`111` |
+| Stock Previsto — filtros (Origem sem coluna; ultrapassadas) | `PROJECT-STATE.md`, SQL `112`/`113` |
+| Autorizar lote Em Aberto → Picking | `business-flows.md`, SQL `114` |
+| **Issue a ver:** fecho 65 só no PHC vs Stock Previsto | [`issue-stock-previsto-fecho-65-phc.md`](./issue-stock-previsto-fecho-65-phc.md) |
 | Identity `u_HcaLogi*` | `auth-portal-identity.md`, `fase-0b-u-HcaLogi-identity-tables.md` |
 | Realtime / TvHub / `tv-kapps-resumo` | `PROJECT-STATE.md`, `api-contract.md` |
 | Implantação IIS | `deployment-architecture.md` |

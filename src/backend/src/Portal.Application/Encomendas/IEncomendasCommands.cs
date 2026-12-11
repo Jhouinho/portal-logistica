@@ -39,6 +39,12 @@ public interface IEncomendasCommands
         string? motivo = null,
         CancellationToken cancellationToken = default);
 
+    Task<AutorizarLotePickingResponseDto> AutorizarLotePickingAsync(
+        IReadOnlyList<string> boStamps,
+        string usrLogin,
+        string? usrinis = null,
+        CancellationToken cancellationToken = default);
+
     Task<PickWorkflowAtualizadaDto> PickingStartAsync(
         string boStamp,
         string usrLogin,

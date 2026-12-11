@@ -372,6 +372,11 @@ public sealed class ForaDePrazoListaMappingTests
             string? cor, bool filtrarCor, CancellationToken cancellationToken = default) =>
             throw new NotImplementedException();
 
+        public Task<AutorizarLotePickingResponseDto> AutorizarLotePickingAsync(
+            IReadOnlyList<string> boStamps, string usrLogin, string? usrinis = null,
+            CancellationToken cancellationToken = default) =>
+            throw new NotImplementedException();
+
         public Task<ProntaPickingAtualizadaDto> MarcarProntaPickingAsync(
             string boStamp, bool pronta, string usrLogin, string? usrinis = null,
             bool confirmarLinhasSemAutorizacao = false, string? motivo = null,

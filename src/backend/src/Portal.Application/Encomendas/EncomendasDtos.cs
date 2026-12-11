@@ -160,6 +160,17 @@ public sealed record MarcarProntaPickingRequest(
     /// <summary>Obrigatório ao cancelar (Pronta=false). Máx. 254 chars → BO3.u_pickcobs.</summary>
     string? Motivo = null);
 
+/// <summary>Lote Em Aberto → autorizar (restante) + pronta picking; ordem = ordem do ecrã.</summary>
+public sealed record AutorizarLotePickingRequest(IReadOnlyList<string> BoStamps);
+
+public sealed record AutorizarLotePickingIncluidaDto(string BoStamp, int? Obrano);
+
+public sealed record AutorizarLotePickingExcluidaDto(string BoStamp, int? Obrano, string Motivo);
+
+public sealed record AutorizarLotePickingResponseDto(
+    IReadOnlyList<AutorizarLotePickingIncluidaDto> Incluidas,
+    IReadOnlyList<AutorizarLotePickingExcluidaDto> Excluidas);
+
 public sealed record CancelPickingRequest(
     /// <summary>Motivo obrigatório. Máx. 254 chars → BO3.u_pickcobs.</summary>
     string Motivo);
